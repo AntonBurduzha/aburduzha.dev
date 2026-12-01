@@ -1,6 +1,6 @@
 ---
 title: 'How to Upload Source Maps to Sentry with Next.js'
-description: ''
+description: 'Two ways to get source maps uploaded to Sentry from a Next.js 12 project after migrating error monitoring from Airbrake.'
 published: 2023-02-06
 draft: false
 tags: ['web development', 'nextjs', 'sentry']

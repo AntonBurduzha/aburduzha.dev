@@ -612,8 +612,6 @@ article img {
   }
 }
 
-div.bio {
-  p {
-    @apply text-sm;
-  }
+div.bio.prose > p {
+  @apply mx-0 my-3 text-[0.95rem]/7 first:mt-0 last:mb-0;
 }

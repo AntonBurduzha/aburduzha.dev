@@ -1,6 +1,6 @@
 ---
 title: 'Building Embeddable Widgets with TypeScript'
-description: ''
+description: 'How I built a lightweight embeddable widget for B2B customers with TypeScript, web components and Shadow DOM.'
 published: 2023-01-30
 draft: false
 tags: ['web development', 'typescript']

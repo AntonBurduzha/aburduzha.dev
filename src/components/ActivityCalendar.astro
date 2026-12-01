@@ -1,356 +1,55 @@
 ---
-import {
-  differenceInCalendarDays,
-  eachDayOfInterval,
-  formatISO,
-  getDay,
-  nextDay,
-  parseISO,
-  subWeeks,
-  getYear,
-  getMonth,
-  isValid,
-} from 'date-fns';
-import type {
-  WeekdayIndex,
-  GitHubActivityApiResponse,
-  GitHubActivityDay,
-  GitHubActivityWeek,
-  GitHubActivityMonthLabel,
-} from '~/types';
-import gitlabContributions from '~/data/gitlab-contributions.json';
+import { getCollection } from 'astro:content';
 import ActivityTooltip from './ActivityTooltip.astro';
+import { BLOCK_RADIUS, BLOCK_SIZE, colorScale, renderCalendar } from '~/activity';
 
-interface Props {
-  githubUserName: string;
-  gitlabUsername?: string;
-  year?: number;
-}
-
-function range(n: number) {
-  return [...Array(n).keys()];
-}
-
-async function fetchData(
-  username: string,
-  year: number | 'last',
-): Promise<GitHubActivityApiResponse> {
-  function validateActivities(activities: Array<GitHubActivityDay>) {
-    if (activities.length === 0) {
-      throw new Error('Activity data must not be empty.');
-    }
-    for (const { date, count } of activities) {
-      if (!isValid(parseISO(date))) {
-        throw new Error(`Activity date '${date}' is not a valid ISO 8601 date string.`);
-      }
-      if (count < 0) {
-        throw new RangeError(`Activity count must not be negative, found ${count}.`);
-      }
-    }
-  }
-  const apiUrl = 'https://github-contributions-api.jogruber.de/v4/';
-  const response = await fetch(`${apiUrl}${username}?y=${String(year)}`);
-  const data = (await response.json()) as GitHubActivityApiResponse;
-  if (!response.ok) {
-    const message = data.error || 'Unknown error';
-    throw Error(`Fetching GitHub contribution data for "${username}" failed: ${message}`);
-  }
-
-  validateActivities(data.contributions);
-
-  return data;
-}
-
-function calcLevels(
-  activities: Array<GitHubActivityDay>,
-  maxLevel: number,
-): Array<GitHubActivityDay> {
-  const counts = activities.map((a) => a.count).filter((c) => c > 0);
-  if (counts.length === 0) return activities;
-  counts.sort((a, b) => a - b);
-  const thresholds: number[] = [];
-  for (let i = 1; i <= maxLevel; i++) {
-    const idx = Math.ceil((i / maxLevel) * counts.length) - 1;
-    thresholds.push(counts[idx]!);
-  }
-  return activities.map((a) => {
-    if (a.count === 0) return { ...a, level: 0 as const };
-    let level = 1;
-    for (let i = 1; i < thresholds.length; i++) {
-      if (a.count > thresholds[i - 1]!) level = i + 1;
-    }
-    return {
-      ...a,
-      level: Math.min(level, maxLevel) as GitHubActivityDay['level'],
-    };
-  });
-}
-
-function calcColorScale([start, end]: [string, string], steps: number): Array<string> {
-  return range(steps).map((i) => {
-    switch (i) {
-      case 0:
-        return start;
-      case steps - 1:
-        return end;
-      default: {
-        const pos = (i / (steps - 1)) * 100;
-        return `color-mix(in oklab, ${end} ${parseFloat(pos.toFixed(2))}%, ${start})`;
-      }
-    }
-  });
-}
-
-function fillHoles(activities: Array<GitHubActivityDay>): Array<GitHubActivityDay> {
-  const calendar = new Map<string, GitHubActivityDay>(activities.map((a) => [a.date, a]));
-  const firstActivity = activities[0] as GitHubActivityDay;
-  const lastActivity = activities[activities.length - 1] as GitHubActivityDay;
-
-  return eachDayOfInterval({
-    start: parseISO(firstActivity.date),
-    end: parseISO(lastActivity.date),
-  }).map((day) => {
-    const date = formatISO(day, { representation: 'date' });
-    if (calendar.has(date)) {
-      return calendar.get(date) as GitHubActivityDay;
-    }
-    return {
-      date,
-      count: 0,
-      level: 0,
-    };
-  });
-}
-
-function groupByWeeks(
-  activities: Array<GitHubActivityDay>,
-  weekStart: WeekdayIndex = 0, // 0 = Sunday
-): Array<GitHubActivityWeek> {
-  const normalizedActivities = fillHoles(activities);
-  // Determine the first date of the calendar. If the first date is not the
-  // passed weekday, the respective weekday one week earlier is used.
-  const firstActivity = normalizedActivities[0] as GitHubActivityDay;
-  const firstDate = parseISO(firstActivity.date);
-  const firstCalendarDate =
-    getDay(firstDate) === weekStart
-      ? firstDate
-      : subWeeks(nextDay(firstDate, weekStart), 1);
-  // To correctly group activities by week, it is necessary to left-pad the list
-  // because the first date might not be set start weekday.
-  const paddedActivities = [
-    ...(Array(differenceInCalendarDays(firstDate, firstCalendarDate)).fill(
-      undefined,
-    ) as Array<GitHubActivityDay>),
-    ...normalizedActivities,
-  ];
-  const numberOfWeeks = Math.ceil(paddedActivities.length / 7);
-
-  // Finally, group activities by week
-  return [...Array(numberOfWeeks).keys()].map((weekIndex) =>
-    paddedActivities.slice(weekIndex * 7, weekIndex * 7 + 7),
-  );
-}
-
-function getMonthLabels(
-  weeks: Array<GitHubActivityWeek>,
-  monthNames: Array<string>,
-): Array<GitHubActivityMonthLabel> {
-  return weeks
-    .reduce<Array<GitHubActivityMonthLabel>>((labels, week, weekIndex) => {
-      const firstActivity = week.find((activity) => activity !== undefined);
-      if (!firstActivity) {
-        throw new Error(`Unexpected error: Week ${weekIndex + 1} is empty.`);
-      }
-      const month = monthNames[getMonth(parseISO(firstActivity.date))];
-      if (!month) {
-        const monthName = new Date(firstActivity.date).toLocaleString('en-US', {
-          month: 'short',
-        });
-        throw new Error(`Unexpected error: undefined month label for ${monthName}.`);
-      }
-      const prevLabel = labels[labels.length - 1];
-      if (weekIndex === 0 || !prevLabel || prevLabel.label !== month) {
-        return [...labels, { weekIndex, label: month }];
-      }
-      return labels;
-    }, [])
-    .filter(({ weekIndex }, index, labels) => {
-      const minWeeks = 3;
-      // Skip the first month label if there is not enough space to the next one.
-      if (index === 0) {
-        return labels[1] && labels[1].weekIndex - weekIndex >= minWeeks;
-      }
-      // Skip the last month label if there is not enough data in that month
-      if (index === labels.length - 1) {
-        return weeks.slice(weekIndex).length >= minWeeks;
-      }
-      return true;
-    });
-}
-
-const { githubUserName, gitlabUsername, year = 'last' } = Astro.props;
-
-const data = await fetchData(githubUserName, year);
-
-// Skip if the most recent entry is over a year old (stale data)
-const gitlabDates = Object.keys(gitlabContributions);
-const lastGitlabDate = gitlabDates[gitlabDates.length - 1];
-const oneYearAgo = new Date();
-oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-const gitlabStale = !lastGitlabDate || parseISO(lastGitlabDate) < oneYearAgo;
-
-const showGitlab = !!gitlabUsername && !gitlabStale;
-const gitlabData: Record<string, number> = showGitlab ? gitlabContributions : {};
-const gitlabTotal = Object.values(gitlabData).reduce((sum, c) => sum + c, 0);
-
-// Merge GitLab counts into GitHub activities
-const mergedActivities = data.contributions.map((activity) => {
-  const gitlabCount = gitlabData[activity.date] ?? 0;
-  return {
-    ...activity,
-    count: activity.count + gitlabCount,
-  };
-});
-
-const themeFromColorscheme: [string, string] = [
-  'var(--theme-background)',
-  'var(--theme-accent)',
-];
-
-const maxLevel = 4;
-const blockMargin = 3;
-const labelMargin = 8;
-const blockRadius = 2;
-const blockSize = 10.24;
-const fontSize = 14;
-const hideColorLegend = false;
-const hideMonthLabels = false;
-const hideTotalCount = false;
-const weekStart = 0; // 0 = Sunday, 1 = Monday, etc.
-
-const colorScale = calcColorScale(themeFromColorscheme, maxLevel + 1);
-
-// Recalculate levels based on merged counts
-const activities = calcLevels(mergedActivities, maxLevel);
-const totalCount =
-  (year === 'last' ? data.total.lastYear : data.total[year]) + gitlabTotal;
-
-const firstActivity = activities[0];
-const activityYear = getYear(parseISO(firstActivity.date));
-const weeks = groupByWeeks(activities, weekStart);
-const labels = {
-  months: [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ],
-  totalCount: `{{count}} contributions in ${year === 'last' ? 'the last year' : '{{year}}'}`,
-  legend: {
-    less: 'Less',
-    more: 'More',
-  },
-};
-const labelHeight = hideMonthLabels ? 0 : fontSize + labelMargin;
-const width = weeks.length * (blockSize + blockMargin) - blockMargin;
-const height = labelHeight + (blockSize + blockMargin) * 7 - blockMargin;
+// Fetched at build time by the `activity` collection loader; the site is rebuilt daily.
+const [activity] = await getCollection('activity');
+const calendar = activity ? renderCalendar(activity.data.contributions) : undefined;
+const colors = colorScale();
 ---
 
-<article id="activity-calendar" class="w-max max-w-full flex flex-col gap-2 text-sm relative">
-  <div class="text-xl font-semibold flex items-center gap-2 flex-wrap">
-    <span>Activity</span>
-  </div>
-  <div
-    class="max-w-full overflow-x-auto pt-2"
-  >
-    <svg
-      class="block visible"
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
+{
+  activity && calendar && (
+    <article
+      id="activity-calendar"
+      class="w-max max-w-full flex flex-col gap-2 text-sm relative mt-6"
     >
-      {
-        !hideMonthLabels && (
-          <g>
-            {getMonthLabels(weeks, labels.months).map(({ label, weekIndex }) => (
-              <text
-                x={(blockSize + blockMargin) * weekIndex}
-                y={0}
-                dominant-baseline="hanging"
-                fill="currentColor"
-              >
-                {label}
-              </text>
-            ))}
-          </g>
-        )
-      }
-      {
-        weeks.map((week, weekIndex) => (
-          <g transform={`translate(${(blockSize + blockMargin) * weekIndex}, 0)`}>
-            {week.map((activity, dayIndex) => {
-              if (!activity) return null;
-              return (
-                <rect
-                  class="stroke-foreground/10 activity-cell"
-                  x={0}
-                  y={labelHeight + (blockSize + blockMargin) * dayIndex}
-                  width={blockSize}
-                  height={blockSize}
-                  rx={blockRadius}
-                  ry={blockRadius}
-                  fill={colorScale[activity.level]}
-                  data-date={activity.date}
-                  data-level={activity.level}
-                  data-count={activity.count}
-                />
-              );
-            })}
-          </g>
-        ))
-      }
-    </svg>
-  </div>
-  <ActivityTooltip />
-  {
-    !(hideTotalCount && hideColorLegend) && (
+      <div class="flex items-baseline gap-3 flex-wrap">
+        <span class="text-xl text-accent font-semibold">Activity</span>
+        <span class="text-foreground/60">{calendar.range}</span>
+      </div>
+      <div
+        id="activity-calendar-scroll"
+        class="max-w-full overflow-x-auto pt-2"
+        set:html={calendar.svg}
+      />
+      <ActivityTooltip />
       <footer class="flex flex-col sm:flex-row sm:justify-between gap-x-1 gap-y-2">
-        {!hideTotalCount && (
-          <div>
-            {labels.totalCount
-              ? labels.totalCount
-                  .replace('{{count}}', String(totalCount))
-                  .replace('{{year}}', String(activityYear))
-              : `${totalCount} activities in ${activityYear}`}
-          </div>
-        )}
-        {!hideColorLegend && (
-          <div class="flex items-center gap-[3px]">
-            <span class="mr-1.5">{labels.legend.less}</span>
-            {range(maxLevel + 1).map((level) => (
-              <svg width={blockSize} height={blockSize}>
-                <rect
-                  class="stroke-foreground/10"
-                  width={blockSize}
-                  height={blockSize}
-                  fill={colorScale[level]}
-                  rx={blockRadius}
-                  ry={blockRadius}
-                />
-              </svg>
-            ))}
-            <span class="ml-1.5">{labels.legend.more}</span>
-          </div>
-        )}
+        <div>{activity.data.total} contributions in the last year</div>
+        <div class="flex items-center gap-[3px]">
+          <span class="mr-1.5">Less</span>
+          {colors.map((fill) => (
+            <svg width={BLOCK_SIZE} height={BLOCK_SIZE}>
+              <rect
+                class="stroke-foreground/10"
+                width={BLOCK_SIZE}
+                height={BLOCK_SIZE}
+                fill={fill}
+                rx={BLOCK_RADIUS}
+                ry={BLOCK_RADIUS}
+              />
+            </svg>
+          ))}
+          <span class="ml-1.5">More</span>
+        </div>
       </footer>
-    )
-  }
-</article>
+    </article>
+  )
+}
+
+<script>
+  // Newest weeks are on the right: keep them in view when the calendar is wider than the screen.
+  const scroll = document.getElementById('activity-calendar-scroll');
+  if (scroll) scroll.scrollLeft = scroll.scrollWidth;
+</script>

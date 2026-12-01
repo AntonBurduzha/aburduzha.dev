@@ -2,9 +2,9 @@ import type { SiteConfig } from '~/types';
 
 const config: SiteConfig = {
   // Absolute URL to the root of your published site, used for generating links and sitemaps.
-  site: 'https://chilledcowfan.io',
+  site: 'https://aburduzha.dev',
   // The name of your site, used in the title and for SEO.
-  title: 'chilledcowfan.io',
+  title: 'aburduzha.dev',
   // The description of your site, used for SEO and RSS feed.
   description:
     'Personal website by Anton Burduzha — a senior software engineer sharing deep dives into web development',
@@ -22,10 +22,6 @@ const config: SiteConfig = {
     'Programming Tutorials',
     'Tech Blog',
   ],
-  // Path to the image used for generating social media previews.
-  // Needs to be a square JPEG file due to limitations of the social card generator.
-  // Try https://squoosh.app/ to easily convert images to JPEG.
-  socialCardAvatarImage: './src/content/avatar.jpeg',
   // Font imported from @fontsource or elsewhere, used for the entire site.
   // To change this see src/styles/global.css and import a different font.
   font: 'JetBrains Mono Variable',
@@ -60,7 +56,7 @@ const config: SiteConfig = {
     leetcode: 'https://leetcode.com/u/antonburduzha/',
     email: 'anton.burduzha@gmail.com',
     linkedin: 'https://www.linkedin.com/in/anton-burduzha/',
-    x: 'https://x.com/chilledcowfan',
+    x: 'https://x.com/antonburduzha',
     rss: true, // Set to true to include an RSS feed link in the footer
   },
 };

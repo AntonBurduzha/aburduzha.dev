@@ -10,9 +10,19 @@ import CVDownload from '~/components/CVDownload.astro';
     <a
       id="logo"
       href="/"
-      class="block px-4 py-1.5 max-w-full no-underline items-center bg-accent text-background font-bold rounded-xl"
+      aria-label={siteConfig.title}
+      title={siteConfig.title}
+      class="flex p-1.5 no-underline items-center bg-accent text-background rounded-xl"
     >
-      {siteConfig.title}
+      <svg class="size-6" viewBox="8 8 48 48" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round">
+          <circle cx="20" cy="36" r="8.5"></circle>
+          <path d="M28.5 27.5V45"></path>
+          <path d="M36 13V36"></path>
+          <circle cx="44.5" cy="36" r="8.5"></circle>
+        </g>
+        <rect x="13" y="50" width="38" height="4.5" rx="2.25" fill="currentColor"></rect>
+      </svg>
     </a>
     <div class="flex items-center gap-3 sm:mr-3">
       <CVDownload />

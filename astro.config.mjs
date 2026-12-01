@@ -48,7 +48,13 @@ export default defineConfig({
       rehypePixelated,
     ],
   },
+  build: {
+    // Inline CSS into each page so it doesn't block first paint (~18 KB gzipped)
+    inlineStylesheets: 'always',
+  },
   image: {
+    // Emit srcset/sizes for content images instead of shipping full-size originals
+    layout: 'constrained',
     responsiveStyles: true,
   },
   vite: {
@@ -60,6 +66,7 @@ export default defineConfig({
     expressiveCode({
       themes: siteConfig.themes.include,
       useDarkModeMediaQuery: false,
+      emitExternalStylesheet: false, // inline code-block styles; no render-blocking ec.css
       defaultProps: {
         showLineNumbers: false,
         wrap: false,

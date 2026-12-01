@@ -6,34 +6,46 @@ import PostPreview from '~/components/PostPreview.astro';
 import Pagination from '~/components/Pagination.astro';
 import BlockHeader from '~/components/BlockHeader.astro';
 import HomeBanner from '~/components/HomeBanner.astro';
+import ProjectCard from '~/components/ProjectCard.astro';
 import siteConfig from '~/site.config';
 
 const home = await getCollection('home');
 let HomeContent;
 let homeAvatarImage;
-let githubUserName;
-let gitlabUserName;
+let tagline;
 if (home.length > 0) {
   const homeEntry = home[0];
   const { Content } = await render(homeEntry);
   HomeContent = Content;
   homeAvatarImage = homeEntry.data.avatarImage;
-  githubUserName = homeEntry.data.githubUserName;
-  gitlabUserName = homeEntry.data.gitlabUserName;
+  tagline = homeEntry.data.tagline;
 }
 const sortedPosts = await getSortedPosts();
+const projects = (
+  await getCollection('projects', ({ data }) =>
+    import.meta.env.PROD ? !data.draft : true,
+  )
+).sort((a, b) => a.data.order - b.data.order);
 ---
 
 <Layout>
   {
     HomeContent && (
-      <HomeBanner
-        avatarImage={homeAvatarImage}
-        githubUserName={githubUserName}
-        gitlabUserName={gitlabUserName}
-      >
+      <HomeBanner avatarImage={homeAvatarImage} tagline={tagline}>
         <HomeContent />
       </HomeBanner>
+    )
+  }
+  {
+    projects.length > 0 && (
+      <section>
+        <BlockHeader>Open Source</BlockHeader>
+        <div class="grid grid-cols-1 gap-4 mt-5 mb-2">
+          {projects.map((project) => (
+            <ProjectCard project={project} />
+          ))}
+        </div>
+      </section>
     )
   }
   {

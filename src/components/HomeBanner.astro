@@ -1,40 +1,55 @@
 ---
 import { Image } from 'astro:assets';
 import ActivityCalendar from '~/components/ActivityCalendar.astro';
+import siteConfig from '~/site.config';
 import type { FrontmatterImage } from '~/types';
 
 interface Props {
   avatarImage?: FrontmatterImage;
-  githubUserName?: string;
-  gitlabUserName?: string;
+  tagline?: string;
 }
-const { avatarImage, githubUserName, gitlabUserName } = Astro.props;
+const { avatarImage, tagline } = Astro.props;
 ---
 
-<div class="my-2 md:mx-2">
-  <div class="flex flex-col sm:flex-row items-center justify-around sm:gap-5 max-w-full">
+<div class="mt-8 mb-2 md:mx-2">
+  <div
+    class="flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-8 max-w-full"
+  >
     {
-      avatarImage && (
-        <Image
-          priority
-          src={avatarImage.src}
-          alt={avatarImage.alt}
-          class="rounded-full border-8 border-accent/15 size-36 aspect-square box-content shrink-0"
-          widths={[288]}
-          height={144}
-          width={144}
-        />
+      (avatarImage || tagline) && (
+        <div class="flex flex-col items-center gap-3 shrink-0">
+          {avatarImage && (
+            <Image
+              priority
+              src={avatarImage.src}
+              alt={avatarImage.alt}
+              class="rounded-full border-8 border-accent/15 size-36 aspect-square box-content object-cover"
+              widths={[288]}
+              height={144}
+              width={144}
+            />
+          )}
+          {tagline && (
+            <p class="flex flex-col items-center gap-1 text-sm text-accent/90 text-center">
+              {tagline.split(' · ').map((part, i) => (
+                <>
+                  {i > 0 && (
+                    <span class="size-1 rounded-full bg-accent/50" aria-hidden="true" />
+                  )}
+                  <span>{part}</span>
+                </>
+              ))}
+            </p>
+          )}
+        </div>
       )
     }
-    <div>
-      <div class:list={['m-4 max-w-full prose bio']}>
+    <div class="max-w-full text-center sm:text-left">
+      <h1 class="text-3xl font-bold text-heading1">{siteConfig.author}</h1>
+      <div class="mt-3 max-w-full prose bio text-left">
         <slot />
       </div>
     </div>
   </div>
-  {
-    githubUserName && (
-      <ActivityCalendar githubUserName={githubUserName} gitlabUsername={gitlabUserName} />
-    )
-  }
+  <ActivityCalendar />
 </div>

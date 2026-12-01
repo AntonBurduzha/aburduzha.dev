@@ -6,6 +6,7 @@ import LightDarkThemeLoader from '~/components/LightDarkThemeLoader.astro';
 import siteConfig from '~/site.config';
 import { pick, resolveThemeColorStyles } from '~/utils';
 import crypto from 'crypto';
+import fontUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 
 interface Props {
   title?: string;
@@ -20,7 +21,7 @@ const pageType = Astro.url.pathname.startsWith('/posts') ? 'article' : 'website'
 const pageTitle = title ? `${title} - ${siteConfig.title}` : siteConfig.title;
 const pageDescription = description || siteConfig.description;
 const pageAuthor = author || siteConfig.author;
-const pageImage = `${Astro.url.origin}/social-cards/__default.png`;
+const pageImage = new URL('/og.png', Astro.site).href;
 const pageKeywords = [
   ...new Set(siteConfig.tags.concat(tags || []).map((word) => word.toLowerCase())),
 ].join(', ');
@@ -100,6 +101,7 @@ let generatedCss: string = cssLines.join('\n');
   <head>
     <meta charset="UTF-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
     <meta name="generator" content={Astro.generator} />
     <meta name="title" content={pageTitle} />
     <meta name="description" content={pageDescription} />

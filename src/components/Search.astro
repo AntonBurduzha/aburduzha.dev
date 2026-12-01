@@ -130,12 +130,17 @@ const { trailingSlashes = false } = Astro.props;
         console.warn('Dialog not found');
       }
 
-      // only add pagefind in production
-      if (import.meta.env.DEV) return;
-      const onIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1));
-      onIdle(async () => {
-        const { PagefindUI } = await import('@pagefind/default-ui');
+      // Load Pagefind on intent (hover/focus/open) rather than during page load
+      this.#openBtn?.addEventListener('pointerenter', this.loadSearch, { once: true });
+      this.#openBtn?.addEventListener('focus', this.loadSearch, { once: true });
+    }
 
+    #searchReady?: Promise<void>;
+
+    loadSearch = (): Promise<void> => {
+      // only add pagefind in production
+      if (import.meta.env.DEV) return Promise.resolve();
+      return (this.#searchReady ??= import('@pagefind/default-ui').then(({ PagefindUI }) => {
         new PagefindUI({
           baseUrl: import.meta.env.BASE_URL,
           bundlePath: import.meta.env.BASE_URL.replace(/\/$/, '') + '/pagefind/',
@@ -157,8 +162,8 @@ const { trailingSlashes = false } = Astro.props;
             return result;
           },
         });
-      });
-    }
+      }));
+    };
 
     connectedCallback() {
       // window events, requires cleanup
@@ -181,7 +186,7 @@ const { trailingSlashes = false } = Astro.props;
       body?.classList.add('overflow-hidden');
 
       this.#dialog.showModal();
-      this.querySelector('input')?.focus();
+      this.loadSearch().then(() => this.querySelector('input')?.focus());
       event?.stopPropagation();
       window.addEventListener('click', this.onWindowClick, {
         signal: this.#controller.signal,

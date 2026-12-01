@@ -1,6 +1,6 @@
 ---
 title: 'Next.js and SignalR: Effortless Socket Integration and Troubleshooting'
-description: ''
+description: 'Integrating @microsoft/signalr with Next.js and fixing the problems we ran into along the way.'
 published: 2023-09-06
 draft: false
 tags: ['web development', 'nextjs', 'typescript']

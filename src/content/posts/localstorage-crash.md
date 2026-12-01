@@ -1,6 +1,6 @@
 ---
 title: 'Why localStorage Still Crashes Your Website in 2023'
-description: ''
+description: 'The localStorage errors we hit after moving from Create React App to Next.js, from SSR ReferenceErrors to SecurityErrors in the browser, and how we fixed them.'
 published: 2023-01-28
 draft: false
 tags: ['web development', 'javascript']

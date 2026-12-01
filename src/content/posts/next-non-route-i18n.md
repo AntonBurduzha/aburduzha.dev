@@ -1,6 +1,6 @@
 ---
 title: 'Implementing i18n in Next.js: A Guide to Non-Route-Based Localization'
-description: ''
+description: 'How we moved a Next.js app to i18next with ni18n while keeping the language out of the URL, because the QR codes were already printed.'
 published: 2023-02-22
 draft: false
 tags: ['web development', 'nextjs', 'javascript']
