@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # Playwright MCP screenshots/logs
 .playwright-mcp/
+
+# Cloudflare Wrangler local state/cache (wrangler dev / deploy)
+.wrangler/

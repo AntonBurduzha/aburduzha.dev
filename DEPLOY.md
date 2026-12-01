@@ -108,9 +108,12 @@ The GitHub activity calendar is fetched at build time by the `activity` collecti
 loader (`src/loaders/github-activity.ts`), so the site has to be rebuilt every day.
 A small Worker in `workers/daily-rebuild/` does that on a cron (00:15 UTC).
 
-1. Pages project → **Settings** → **Builds** → **Deploy hooks** → **Add deploy hook**:
-   name `daily-rebuild`, branch `main`. Copy the URL (treat it as a secret: anyone with
-   it can trigger builds).
+1. Workers & Pages → Pages project **`aburduzha-dev`** (its URL contains
+   `/pages/view/aburduzha-dev`, not `/workers/services/`) → **Settings** tab → **Build**
+   section → scroll past Build configuration / Branch control / Build watch paths to
+   **Deploy hooks** → **Add deploy hook** (or **+**): name `daily-rebuild`, branch `main`.
+   Copy the URL (treat it as a secret: anyone with it can trigger builds).
+   Deploy hooks only exist on Git-connected projects; a Direct Upload project has none.
 2. Deploy the Worker and store the hook URL as its secret:
    ```bash
    cd workers/daily-rebuild

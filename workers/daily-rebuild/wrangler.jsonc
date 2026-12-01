@@ -4,6 +4,9 @@
   "compatibility_date": "2026-11-01",
   // 00:15 UTC every day: rebuilds the Pages site so build-time data (GitHub activity) stays fresh.
   "triggers": { "crons": ["15 0 * * *"] },
+  // Cron-only Worker (no fetch handler): don't expose a public URL, it would only return error 1101.
+  "workers_dev": false,
+  "preview_urls": false,
   // DEPLOY_HOOK_URL is a secret: `npx wrangler secret put DEPLOY_HOOK_URL`
   "observability": { "enabled": true },
 }
