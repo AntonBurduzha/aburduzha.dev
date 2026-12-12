@@ -1,0 +1,121 @@
+---
+// One growing session (old flow) vs a thin orchestrator with fresh agents
+import './chart.css';
+
+const steps = ['spec', 'docs', 'tests', 'code', 'fixes', 'stand', 'lab'];
+// x of a context size on the wedge: 51k at the left edge, 450k at the right.
+const wedgeX = (k: number) => 10 + ((k - 51) / (450 - 51)) * 500;
+
+const agents = [
+  ['test-writer', 'failing tests, one slice'],
+  ['builder', 'code for one slice'],
+  ['qa', 'proves it on a stand'],
+  ['reviewer', 'the diff against the spec'],
+  ['verifier', 'runs every check'],
+  ['lab-writer', 'lab from the QA notes'],
+];
+const agentTop = 214;
+const agentRow = 40;
+const agentHeight = 32;
+const panelBottom = agentTop + agents.length * agentRow - (agentRow - agentHeight);
+---
+
+<figure class="cd-figure">
+  <svg
+    viewBox={`0 0 520 ${panelBottom + 32}`}
+    role="img"
+    aria-label="Before: one session does the spec, docs, tests, code, fixes, stand and lab, and its context grows from 51 thousand to 370 to 515 thousand tokens, past the 300 thousand line. After: an orchestrator that reads no code sends each job to a fresh agent: test-writer, builder, qa, reviewer, verifier and lab-writer, and gets back a report of at most 30 lines. The orchestrator peaks at 122 to 134 thousand and every subagent stays under 200 thousand."
+  >
+    <defs>
+      <marker
+        id="cd-arrow"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path class="cd-arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+      </marker>
+    </defs>
+
+    <text class="cd-title" x="0" y="16">Before: one session does everything</text>
+    {
+      steps.map((step, i) => (
+        <text class="cd-small" x={40 + i * 72} y="44" text-anchor="middle">
+          {step}
+        </text>
+      ))
+    }
+    <polygon class="cd-old" points="10,116 10,110 510,56 510,116" opacity="0.8"></polygon>
+    <line class="cd-limit" x1={wedgeX(300)} y1="50" x2={wedgeX(300)} y2="122"></line>
+    <text class="cd-small" x="10" y="136">51k at start</text>
+    <text class="cd-small" x={wedgeX(300)} y="136" text-anchor="middle">300k</text>
+    <text class="cd-small" x="510" y="136" text-anchor="end">370–515k</text>
+
+    <text class="cd-title" x="0" y="184">After: a thin orchestrator, fresh agents</text>
+    <rect
+      class="cd-box-accent"
+      x="0"
+      y={agentTop}
+      width="150"
+      height={panelBottom - agentTop}
+      rx="8"></rect>
+    <text x="75" y={agentTop + 34} text-anchor="middle" font-weight="600"
+      >orchestrator</text
+    >
+    <text class="cd-small" x="75" y={agentTop + 64} text-anchor="middle"
+      >reads no code</text
+    >
+    <text class="cd-small" x="75" y={agentTop + 84} text-anchor="middle"
+      >holds the spec,</text
+    >
+    <text class="cd-small" x="75" y={agentTop + 102} text-anchor="middle"
+      >git status and</text
+    >
+    <text class="cd-small" x="75" y={agentTop + 120} text-anchor="middle"
+      >the reports</text
+    >
+    <text x="75" y={panelBottom - 40} text-anchor="middle" font-weight="600"
+      >122–134k</text
+    >
+    <text class="cd-small cd-muted" x="75" y={panelBottom - 22} text-anchor="middle"
+      >peak</text
+    >
+    <text class="cd-small cd-muted" x="210" y={agentTop - 10}
+      >job in →, ← report of ≤30 lines</text
+    >
+    {
+      agents.map(([name, job], i) => {
+        const y = agentTop + i * agentRow;
+        return (
+          <g>
+            <line
+              class="cd-line"
+              x1="154"
+              y1={y + agentHeight / 2}
+              x2="196"
+              y2={y + agentHeight / 2}
+              marker-end="url(#cd-arrow)"
+            />
+            <rect class="cd-box" x="200" y={y} width="320" height={agentHeight} rx="6" />
+            <text x="212" y={y + 21} font-weight="600">
+              {name}
+            </text>
+            <text class="cd-small cd-muted" x="318" y={y + 21}>
+              {job}
+            </text>
+          </g>
+        );
+      })
+    }
+    <text class="cd-small" x="520" y={panelBottom + 24} text-anchor="end"
+      >each starts fresh · each peaked under 200k</text
+    >
+  </svg>
+  <figcaption>
+    The same task before and after. The old flow's context only grows; in v2 each job gets
+    a fresh context.
+  </figcaption>
+</figure>

@@ -1,0 +1,73 @@
+---
+// Σ of every call's context, main sessions vs subagents, in M tokens
+import './chart.css';
+
+const rows = [
+  { task: 'T21', flow: 'diet 1', lines: '3,596', main: 28.4, sub: 38.9, per100: '1.9M' },
+  { task: 'T22', flow: 'v2', lines: '2,900', main: 8.0, sub: 39.7, per100: '1.6M' },
+  { task: 'T23', flow: 'v2', lines: '1,413', main: 6.8, sub: 21.2, per100: '2.0M' },
+];
+
+const x0 = 62;
+const width = 380;
+const max = 70;
+const px = (m: number) => (m * width) / max;
+const block = 62;
+const top = 52;
+const height = top + rows.length * block + 4;
+---
+
+<figure class="cd-figure">
+  <svg
+    viewBox={`0 0 520 ${height}`}
+    role="img"
+    aria-label="Sum of context over all calls, in millions of tokens. T21: main 28.4, subagents 38.9, 1.9 million per 100 changed lines. T22: main 8.0, subagents 39.7, 1.6 million. T23: main 6.8, subagents 21.2, 2.0 million."
+  >
+    <rect class="cd-main" x="0" y="6" width="14" height="14" rx="2"></rect>
+    <text class="cd-small" x="20" y="18">main session</text>
+    <rect class="cd-sub" x="140" y="6" width="14" height="14" rx="2"></rect>
+    <text class="cd-small" x="160" y="18">subagents</text>
+    {
+      rows.map((row, i) => {
+        const y = top + i * block;
+        const total = row.main + row.sub;
+        return (
+          <g>
+            <text class="cd-small" x="0" y={y}>
+              {row.task} ({row.flow}), {row.lines} lines, Σ {total.toFixed(1)}M
+            </text>
+            <text class="cd-small" x="520" y={y} text-anchor="end">
+              {row.per100} per 100 lines
+            </text>
+            <text x={x0 - 8} y={y + 26} text-anchor="end">
+              {row.main.toFixed(1)}M
+            </text>
+            <rect
+              class="cd-main"
+              x={x0}
+              y={y + 10}
+              width={px(row.main)}
+              height="22"
+              rx="3"
+            />
+            <rect
+              class="cd-sub"
+              x={x0 + px(row.main)}
+              y={y + 10}
+              width={px(row.sub)}
+              height="22"
+              rx="3"
+            />
+            <text x={x0 + px(total) + 8} y={y + 26}>
+              {row.sub.toFixed(1)}M
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Σ of every call's context. The main session shrank about 4×; the work moved into
+    subagents, and the cost per changed line barely moved.
+  </figcaption>
+</figure>

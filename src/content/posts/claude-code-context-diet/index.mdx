@@ -1,0 +1,169 @@
+---
+title: 'Half the Context, Same Tokens: Measuring My Claude Code Workflow'
+description: 'I measured how much context every Claude Code session used across twelve tasks of a real project, then rebuilt the workflow around a thin orchestrator. Peak context fell by more than half. Total tokens did not.'
+published: 2026-12-11
+draft: true
+tags: ['claude code', 'ai agents', 'context engineering']
+---
+
+import PeakChart from '~/components/posts/context-diet/PeakChart.astro';
+import FlowBeforeAfter from '~/components/posts/context-diet/FlowBeforeAfter.astro';
+import TokenSplit from '~/components/posts/context-diet/TokenSplit.astro';
+import BashOutput from '~/components/posts/context-diet/BashOutput.astro';
+
+Last month I wrote about [how I build Mieru with Claude Code agents](/posts/mieru-claude-code-workflow). That post ended with a line I didn't like: "I haven't measured tokens per task yet." So I measured them, didn't like what I saw, and rebuilt the workflow twice.
+
+The short version:
+
+- The largest session of a task went from **370k tokens** (median of the old flow) to **123–169k**. The session that runs the build now peaks at **122–134k**, and every subagent stays under 200k.
+- Quality held: at most one must-fix finding per review, no verifier FAIL, and no task sent back to fix a problem.
+- The total didn't drop. Tokens per 100 changed lines stayed at **1.6–2.0M**, about where the previous version was. The work moved into subagents instead of disappearing.
+
+<PeakChart />
+
+## Why context, not cost
+
+Mieru is my side project: privacy-first web analytics with a FastAPI ingest, a Redis stream, ClickHouse, and a React dashboard. Claude Code writes most of the code through one command, `/task`, which takes a task from a spec to a single commit. Separate agents write the tests, review the diff and verify the result.
+
+Every tool result stays in the context until the session ends: every file read, every diff, every test run. Each later call carries all of it again. Long contexts cost attention: details from early reads get missed, and rules from the start of the session drift. I took ~300k tokens as my working line, the point past which I'd started to see that happen. My old flow crossed it on every task.
+
+## Measure first
+
+Claude Code writes every session to a JSONL transcript, and each API response in it carries a `usage` block. A small Python script reads the transcripts of a task's sessions and their subagents. The core of it:
+
+```python title="session_bench.py (the core)"
+usage = msg.get("usage")
+if not usage or msg.get("id") in seen:
+    continue
+seen.add(msg.get("id"))
+ctx = (
+    usage.get("input_tokens", 0)
+    + usage.get("cache_read_input_tokens", 0)
+    + usage.get("cache_creation_input_tokens", 0)
+)
+u.calls += 1
+u.peak = max(u.peak, ctx)
+u.total += ctx
+```
+
+The **context of a call** is everything the model saw on it: fresh input plus cached input, read or written. From that:
+
+- **peak:** the largest context in a session. This one is about quality.
+- **Σ:** the sum over all calls. A cost proxy. It grows much faster than the context does, because every call pays for everything before it: a session twice as long costs about four times as much.
+- **Σ per 100 changed lines:** Σ of the main sessions and their subagents, divided by the size of the task's PR. Tasks differ in size by 4×, so this is the number to compare.
+- **quality:** findings per review (must-fix, should-fix, nit), verifier verdicts, and the follow-up runs where I reported a problem.
+
+The baseline came from seven tasks of the old flow, where one session wrote the spec, the code, the fixes and a debug walkthrough for me:
+
+| | old flow, agent tasks (median) | worst |
+|---|---|---|
+| peak of the main session | 370k | 515k (T18, with a compaction) |
+| Σ main / Σ subagents | 28.6M / 11.0M | |
+| Σ per 100 changed lines | 2.8M | |
+
+## Attempt 1: split the run, move the walkthrough out
+
+The first diet was the obvious one. Split the run at spec approval (`/clear`, then a fresh session for the build), and have a subagent write the private walkthrough at the end. I call that walkthrough the *lab*: I'm learning Python through this project, and the lab is how I debug Claude's code in the running app.
+
+It helped on a small task (T28: 173k) and fell short on a real one. T21, the dashboard, still peaked at 322k, and the lab-writer subagent peaked at 298k and used 70% of all subagent tokens.
+
+The breakdown of T21's build session explained why. There was no single big read to cut. The session grew by about 2.2k tokens a call, steadily, over 123 calls:
+
+| | tokens |
+|---|---|
+| start, before reading anything | 51k |
+| orientation: spec, frontend design doc, API docs, code | +40k |
+| re-reading the tests the test-writer had just written | +25k |
+| implementation | +107k |
+| fix rounds after the stand found 3 bugs the review missed | +77k |
+
+Accumulation is what kills you. Any session that both reads code and writes code ends up holding all of it.
+
+## Where the context actually went
+
+Before changing the workflow again, I measured two more things.
+
+**The start of a session.** Every main session began at 47–53k tokens before it read a single file. Only about 8k of that was the project's own files (`CLAUDE.md`, memory, the `/task` skill). The rest was the environment: Claude Code's system prompt, built-in tool schemas, MCP servers and the skill list from plugins I didn't use in this project.
+
+**Bash output by kind.** I was sure the test and lint output was the problem. It wasn't. Checks were 7–10% of Bash output. The bulk was agents reading whole files with `cat` and `sed -n` (753–908k characters per task) and full diffs (129–231k). One reviewer pulled 67k characters out of `node_modules` reading type definitions.
+
+## Workflow v2: five changes
+
+I made them one at a time, with a review stop after each, and measured each with the same scripts.
+
+1. **One mode.** Some tasks used to run in "human mode", where Claude wrote me a tutorial instead of the code. I cut it. The `/task` skill lost a fifth of its size, and that size is paid on every call.
+2. **A trimmed environment.** For this project only: unused MCP servers and plugins off, bundled skills hidden from the listing. Tools went from 111 to 55. Then a Claude Code update roughly doubled the built-in tool schemas (36–40k → 80–84k characters), and the start of a session ended at 46–50k tokens instead of 47–53k. Most of the gain was gone before I could use it.
+3. **A docs diet.** `conventions.md` was split into a core (61k → 32k characters) and a reference read on demand. The decisions log became an index with the full rows in topic files. Every spec now has a *Context pack*: the doc sections and the code to follow for this task, by heading. The reviewer's default reading went from 61k characters to 7k plus the task's Context pack.
+4. **Quiet checks.** `scripts/check.sh` prints one line per passing step, and for a failing one its first 40 error lines with the full log in a file. A full green run went from ~17k characters to 0.7k. Five reading rules went into `CLAUDE.md`: read files with the Read tool, by section; `git diff --stat` before any diff; `grep -n` one symbol in `node_modules`, never a whole `.d.ts`.
+5. **A thin orchestrator.** This is the one that mattered.
+
+<FlowBeforeAfter />
+
+The build session no longer reads source code, tests or docs, and never edits code. It holds the spec, `git status`, the one-line results of the checks, and the reports of its subagents. The spec is cut into slices. For each slice, `test-writer` writes the failing tests and a `builder` makes them pass, each in a fresh context. A builder's report is capped at 30 lines, and it never pastes code:
+
+```md title=".claude/agents/builder.md (the report)"
+At most 30 lines. Never paste code or diffs.
+
+- **Done:** the slice or the fix, in one line.
+- **Files:** each file you changed, with lines added and removed.
+- **Checks:** each step's line from `scripts/check.sh`, and each `auto:` command's exit code.
+- **For Notes:** decisions the next slices, the stand or the review need, one line each, or "none".
+- **Stops:** a test that looks wrong, a file outside the list, a spec gap or a question for the developer, or "none".
+```
+
+The orchestrator writes each slice's line into the spec's *Build progress*, so the next builder knows what earlier slices decided and an interrupted run resumes where it stopped.
+
+Two more agents changed places. In T21 the stand ran last, inside the lab writer, and found three bugs after the review had passed. Now a `qa` agent runs the app on a throwaway stand **before** the review. It proves each acceptance criterion from outside, with real requests, log lines and SQL, and writes every command and its output into QA notes. Bugs go back to a builder with a repro, a failing test first. The `lab-writer` then writes my lab from those notes, without a stand of its own. Both agents are private: the lab is in Ukrainian and written for me.
+
+## Results
+
+Two tasks have run on v2 so far: T22 (breakdown panels, 4 slices) and T23 (onboarding, 3 slices).
+
+| | T21 (diet 1) | T22 (v2) | T23 (v2) |
+|---|---|---|---|
+| peak: spec session / build session | 322k (build) | 169k / 134k | 123k / 122k |
+| largest subagent | lab-writer 298k | lab-writer 184k | lab-writer 147k |
+| Σ main | 28.4M | 8.0M | 6.8M |
+| Σ subagents | 38.9M | 39.7M | 21.2M |
+| Σ per 100 changed lines | 1.9M | 1.6M | 2.0M |
+| review findings (must · should · nit) | 0·4·5, 0·2·4, 0·1·3 | 1·2·2 | 0·1·4 |
+| review rounds | 3 | 1 | 1 |
+| verifier FAILs | 0 | 0 | 0 |
+| Bash output, characters | 1,461k | 604k | 388k |
+| active time | 1.1 h | 1.2 h | 1.0 h |
+
+Every session and subagent stayed under 200k. The builders peaked at 92k and 66k, because a builder only ever holds one slice. The review ran once per task. In T21 the stand came after the review, and its three bugs cost two more review rounds and two more verifier runs. In T22 and T23 the stand found no bugs at all, so the new order hasn't been tested by a real bug yet.
+
+<BashOutput />
+
+## The honest part: it didn't save tokens
+
+<TokenSplit />
+
+The main session's Σ fell about 4×. The total didn't, because the work didn't disappear. It moved:
+
+- **Every fresh agent orients itself again.** A builder reads the spec, its Context pack and the code it touches. That's cheap per agent, but T22 ran 15 of them and T23 ran 12.
+- **`qa` is the new biggest spender:** 47% of subagent tokens in T22 and 48% in T23. Proving every criterion on a real stand is a lot of calls.
+- **Fixed costs weigh more on small tasks.** T23 changed 1,413 lines, half of T22, but still paid for a spec, a stand, a review and a lab. That's why it came out at 2.0M per 100 lines, above T21.
+
+So the win is not the bill. The win is that no context gets near the zone where the model starts missing things, while the quality numbers stayed where they were.
+
+:::note
+Two tasks is a small sample. Both are web tasks, while the old baseline was mostly backend, and the tasks differ in size. I'll add the next backend task to the comparison when it's done.
+:::
+
+## What I'd tell someone doing the same
+
+- **Measure before you optimize.** My first guess, that checks were flooding the context, was wrong by an order of magnitude. The transcripts already hold the numbers.
+- **The session that coordinates must never read code.** Once it reads one file "just to check", it starts accumulating.
+- **Prefer fresh contexts to long ones.** A subagent that starts clean and returns 30 lines beats any amount of trimming inside one long session.
+- **Cap the reports.** The orchestrator only knows what the reports say, so the format matters: files, check lines, decisions, stops. No code.
+- **Make your tools quiet.** A passing check needs one line. A failing one needs its first errors and a path to the log.
+- **Give every agent a reading list.** A Context pack in the spec, by section, beats "read the conventions".
+- **Keep the benchmark running.** A tool update wiped out most of my environment savings in a week. Without the numbers I wouldn't have noticed.
+
+## What's next
+
+`qa` is the next target: half of the subagent tokens go into proving things on a stand, and some of that is setup it repeats on every call. The next task, T24, is backups (backend and ops), the first v2 point I can compare directly against the old backend baseline.
+
+The workflow, the `/task` skill and the public agent definitions are in the repo: [`docs/workflow.md`](https://github.com/AntonBurduzha/mieru/blob/main/docs/workflow.md), [`.claude/skills/task/SKILL.md`](https://github.com/AntonBurduzha/mieru/blob/main/.claude/skills/task/SKILL.md), [`.claude/agents/builder.md`](https://github.com/AntonBurduzha/mieru/blob/main/.claude/agents/builder.md) and [`scripts/check.sh`](https://github.com/AntonBurduzha/mieru/blob/main/scripts/check.sh).

@@ -1,0 +1,71 @@
+---
+// Largest context of a run-1 session per task, in k tokens
+import './chart.css';
+
+const rows = [
+  { label: 'old, median', value: 370, kind: 'old', gapBefore: 0 },
+  { label: 'old, worst T18', value: 515, kind: 'old', gapBefore: 0 },
+  { label: 'diet 1, T20', value: 342, kind: 'diet', gapBefore: 12 },
+  { label: 'diet 1, T28', value: 173, kind: 'diet', gapBefore: 0 },
+  { label: 'diet 1, T21', value: 322, kind: 'diet', gapBefore: 0 },
+  { label: 'v2, T22', value: 169, kind: 'v2', gapBefore: 12 },
+  { label: 'v2, T23', value: 123, kind: 'v2', gapBefore: 0 },
+];
+
+const x0 = 150;
+const width = 320;
+const max = 550;
+const px = (k: number) => (k * width) / max;
+const rowHeight = 30;
+const barHeight = 18;
+
+let y = 34;
+const placed = rows.map((row) => {
+  y += row.gapBefore;
+  const top = y;
+  y += rowHeight;
+  return { ...row, top };
+});
+const limitX = x0 + px(300);
+const height = y + 30;
+---
+
+<figure class="cd-figure">
+  <svg
+    viewBox={`0 0 520 ${height}`}
+    role="img"
+    aria-label="Largest session per task in thousands of tokens. Old flow: median 370, worst 515. Diet 1: T20 342, T28 173, T21 322. Workflow v2: T22 169, T23 123. Quality drops past about 300."
+  >
+    <line class="cd-limit" x1={limitX} y1={22} x2={limitX} y2={height - 26}></line>
+    <text class="cd-small" x={limitX} y={16} text-anchor="middle"
+      >~300k: quality drops</text
+    >
+    {
+      placed.map((row) => (
+        <g>
+          <text x={x0 - 10} y={row.top + barHeight - 4} text-anchor="end">
+            {row.label}
+          </text>
+          <rect
+            class={`cd-${row.kind}`}
+            x={x0}
+            y={row.top}
+            width={px(row.value)}
+            height={barHeight}
+            rx="3"
+          />
+          <text x={x0 + px(row.value) + 6} y={row.top + barHeight - 4}>
+            {row.value}k
+          </text>
+        </g>
+      ))
+    }
+    <text class="cd-small cd-muted" x={x0} y={height - 6}>
+      largest run-1 session of the main agent, k tokens
+    </text>
+  </svg>
+  <figcaption>
+    The largest session per task. In v2 that is the spec session; the build orchestrator
+    peaked at 134k (T22) and 122k (T23).
+  </figcaption>
+</figure>

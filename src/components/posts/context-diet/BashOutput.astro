@@ -1,0 +1,100 @@
+---
+// Bash output by kind, all agents of a task, in k characters
+import './chart.css';
+
+const kinds = [
+  { key: 'reading', label: 'reading whole files', cls: 'cd-old' },
+  { key: 'diffs', label: 'diffs', cls: 'cd-diet' },
+  { key: 'modules', label: 'node_modules', cls: 'cd-magenta' },
+  { key: 'checks', label: 'checks', cls: 'cd-sub' },
+  { key: 'other', label: 'other', cls: 'cd-other' },
+] as const;
+
+type Row = { task: string; total: number } & Record<
+  (typeof kinds)[number]['key'],
+  number
+>;
+const rows: Row[] = [
+  {
+    task: 'T21',
+    reading: 908,
+    diffs: 231,
+    modules: 116,
+    checks: 95,
+    other: 111,
+    total: 1461,
+  },
+  {
+    task: 'T22',
+    reading: 237,
+    diffs: 147,
+    modules: 20,
+    checks: 66,
+    other: 135,
+    total: 604,
+  },
+  {
+    task: 'T23',
+    reading: 191,
+    diffs: 93,
+    modules: 21,
+    checks: 50,
+    other: 34,
+    total: 388,
+  },
+];
+
+const x0 = 46;
+const width = 330;
+const max = 1500;
+const px = (k: number) => (k * width) / max;
+const legendX = [0, 166, 228, 344, 414];
+const top = 44;
+const rowHeight = 40;
+const height = top + rows.length * rowHeight + 2;
+---
+
+<figure class="cd-figure">
+  <svg
+    viewBox={`0 0 520 ${height}`}
+    role="img"
+    aria-label="Bash output per task in thousands of characters. T21: 1461, of it 908 reading whole files, 231 diffs, 95 checks. T22: 604. T23: 388."
+  >
+    {
+      kinds.map((kind, i) => (
+        <g>
+          <rect class={kind.cls} x={legendX[i]} y="6" width="12" height="12" rx="2" />
+          <text class="cd-small" x={legendX[i] + 17} y="17">
+            {kind.label}
+          </text>
+        </g>
+      ))
+    }
+    {
+      rows.map((row, i) => {
+        const y = top + i * rowHeight;
+        let x = x0;
+        return (
+          <g>
+            <text x={x0 - 8} y={y + 17} text-anchor="end">
+              {row.task}
+            </text>
+            {kinds.map((kind) => {
+              const w = px(row[kind.key]);
+              const rect = <rect class={kind.cls} x={x} y={y} width={w} height="24" />;
+              x += w;
+              return rect;
+            })}
+            <text x={x + 8} y={y + 17}>
+              {row.total}k<tspan class="cd-small cd-muted"> ({row.reading}k files)</tspan>
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Bash output of all agents in a task, in characters. Checks were never the problem;
+    reading whole files was.
+  </figcaption>
+</figure>
