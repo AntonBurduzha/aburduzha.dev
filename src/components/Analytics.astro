@@ -4,8 +4,10 @@ import siteConfig from '~/site.config';
 // Mieru tracking script: one page view per load, no cookies, nothing stored in the browser.
 // Production builds only, so local development sends no events.
 // is:inline keeps this third-party script exactly as written: Astro doesn't bundle or hoist it.
+// async, not defer: deferred and module scripts run in document order, so with defer the site's
+// own scripts (search, theme toggle, prefetch) would wait for in.mieru.io to answer.
 const mieru = import.meta.env.PROD ? siteConfig.analytics?.mieru : undefined;
 const domain = new URL(siteConfig.site).hostname;
 ---
 
-{mieru && <script is:inline defer data-domain={domain} src={mieru.scriptUrl}></script>}
+{mieru && <script is:inline async data-domain={domain} src={mieru.scriptUrl}></script>}
