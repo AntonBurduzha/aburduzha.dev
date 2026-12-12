@@ -3,6 +3,7 @@ import '~/styles/global.css';
 import Header from '~/components/Header.astro';
 import Footer from '~/components/Footer.astro';
 import LightDarkThemeLoader from '~/components/LightDarkThemeLoader.astro';
+import Analytics from '~/components/Analytics.astro';
 import siteConfig from '~/site.config';
 import { pick, resolveThemeColorStyles } from '~/utils';
 import crypto from 'crypto';
@@ -129,6 +130,7 @@ let generatedCss: string = cssLines.join('\n');
     <style is:global define:vars={baseCssVars}></style>
     <style is:inline set:html={generatedCss}></style>
     <LightDarkThemeLoader />
+    <Analytics />
   </head>
   <body class="w-full h-full m-0 bg-background text-foreground">
     <div

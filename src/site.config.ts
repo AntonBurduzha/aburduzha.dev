@@ -59,6 +59,12 @@ const config: SiteConfig = {
     x: 'https://x.com/antonburduzha',
     rss: true, // Set to true to include an RSS feed link in the footer
   },
+  // Privacy-first page view analytics, loaded in production builds only.
+  // data-domain is taken from `site`, so the site must be registered in Mieru under that hostname.
+  // Remove this block to turn analytics off.
+  analytics: {
+    mieru: { scriptUrl: 'https://in.mieru.io/js/p.js' },
+  },
 };
 
 export default config;

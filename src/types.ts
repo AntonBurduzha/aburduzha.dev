@@ -130,6 +130,12 @@ export type SocialLinks = {
   email?: string;
   rss?: boolean;
 };
+export type AnalyticsConfig = {
+  mieru?: {
+    // URL of the Mieru tracking script, e.g. https://in.mieru.io/js/p.js
+    scriptUrl: string;
+  };
+};
 export interface SiteConfig {
   site: string;
   font: string;
@@ -141,4 +147,5 @@ export interface SiteConfig {
   trailingSlashes: boolean;
   themes: ThemesConfig;
   socialLinks: SocialLinks;
+  analytics?: AnalyticsConfig;
 }
