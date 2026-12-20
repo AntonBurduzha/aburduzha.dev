@@ -1,0 +1,103 @@
+---
+// ABR over one minute: throughput dip, buffer absorbs it, the player steps down, then back up
+import './figure.css';
+
+const left = 44;
+const width = 460;
+const tx = (s: number) => left + (s / 60) * width;
+
+// Top chart: Mbps, 0..10
+const topY = 40;
+const topH = 130;
+const my = (mbps: number) => topY + topH - (mbps / 10) * topH;
+
+// Bottom chart: buffer seconds, 0..30
+const botY = 230;
+const botH = 90;
+const by = (sec: number) => botY + botH - (sec / 30) * botH;
+
+const throughput: [number, number][] = [
+  [0, 7.5], [6, 8.2], [12, 7.8], [18, 8], [20, 2.4], [26, 2], [32, 2.6], [34, 8.5],
+  [42, 9], [50, 8.4], [60, 8.8],
+];
+// Selected rendition: [startSec, Mbps]
+const steps: [number, number][] = [
+  [0, 1.5], [4, 3], [9, 5.8], [24, 1.5], [38, 3], [44, 5.8], [60, 5.8],
+];
+const buffer: [number, number][] = [
+  [0, 0], [4, 6], [9, 13], [16, 20], [20, 20], [24, 11], [32, 9], [38, 16], [46, 20], [60, 20],
+];
+
+const line = (pts: [number, number][], fy: (v: number) => number) =>
+  pts.map(([t, v]) => `${tx(t).toFixed(1)},${fy(v).toFixed(1)}`).join(' ');
+const stepPath = steps
+  .map(([t, v], i) => {
+    const prev = i ? steps[i - 1][1] : v;
+    return `${i ? 'L' : 'M'}${tx(t).toFixed(1)},${my(prev).toFixed(1)} L${tx(t).toFixed(1)},${my(v).toFixed(1)}`;
+  })
+  .join(' ');
+const bufferArea = `${tx(0)},${by(0)} ${line(buffer, by)} ${tx(60)},${by(0)}`;
+
+const ladder = [
+  ['1080p', 5.8],
+  ['720p', 3],
+  ['480p', 1.5],
+] as const;
+---
+
+<figure class="sf-figure">
+  <svg
+    viewBox="0 0 560 360"
+    role="img"
+    aria-label="One minute of adaptive bitrate. Top chart: measured throughput is around 8 megabits per second, drops to about 2 between seconds 20 and 33, then recovers to about 9. The selected rendition starts low at 480p, steps up to 720p and then 1080p, steps down to 480p at second 24 after the drop, and climbs back to 1080p by second 44. Bottom chart: the buffer fills from zero to a 20-second goal, drains to about 9 seconds during the dip without running out, then refills."
+  >
+    <text class="sf-title" x="0" y="16">Throughput vs selected rendition (Mbps)</text>
+    {
+      ladder.map(([name, v]) => (
+        <g>
+          <line class="sf-grid" x1={left} y1={my(v)} x2={left + width} y2={my(v)} />
+          <text class="sf-small sf-muted" x={left - 6} y={my(v) + 4} text-anchor="end">
+            {name}
+          </text>
+        </g>
+      ))
+    }
+    <line class="sf-grid" x1={left} y1={topY + topH} x2={left + width} y2={topY + topH}></line>
+    <polyline class="sf-stroke-cyan" points={line(throughput, my)} opacity="0.8"></polyline>
+    <path class="sf-stroke-accent" d={stepPath} stroke-width="3"></path>
+
+    <text class="sf-small" x={tx(0.5)} y={my(1.5) + 18}>conservative start</text>
+    <text class="sf-small" x={tx(21)} y={my(2) + 18}>throughput drops</text>
+    <text class="sf-small" x={tx(24) + 6} y={my(4.6)}>step down</text>
+    <text class="sf-small" x={tx(60)} y={my(5.8) - 8} text-anchor="end">back up after refill</text>
+
+    <line class="sf-stroke-cyan" x1={left + width - 150} y1="28" x2={left + width - 130} y2="28"
+    ></line>
+    <text class="sf-small" x={left + width - 124} y="32">measured</text>
+    <line class="sf-stroke-accent" x1={left + width - 62} y1="28" x2={left + width - 42} y2="28"
+    ></line>
+    <text class="sf-small" x={left + width - 36} y="32">chosen</text>
+
+    <text class="sf-title" x="0" y="212">Buffer ahead of the playhead (s)</text>
+    <rect class="sf-band" x={left} y={by(20)} width={width} height={by(10) - by(20)}></rect>
+    <text class="sf-small sf-muted" x={left + width + 6} y={by(15) + 4}>goal</text>
+    <polygon class="sf-area" points={bufferArea}></polygon>
+    <line class="sf-limit" x1={left} y1={by(2)} x2={left + width} y2={by(2)}></line>
+    <text class="sf-small" x={left + width + 6} y={by(2) + 4}>stall</text>
+    <text class="sf-small sf-muted" x={left - 6} y={by(20) + 4} text-anchor="end">20</text>
+    <text class="sf-small sf-muted" x={left - 6} y={by(0) + 4} text-anchor="end">0</text>
+    <text class="sf-small" x={tx(21)} y={by(4)}>buffer absorbs the dip</text>
+
+    {
+      [0, 20, 40, 60].map((t) => (
+        <text class="sf-small sf-muted" x={tx(t)} y={botY + botH + 22} text-anchor="middle">
+          {t}s
+        </text>
+      ))
+    }
+  </svg>
+  <figcaption>
+    A sketch, not real data. The buffer buys time to react; the ABR rule decides how to spend
+    it.
+  </figcaption>
+</figure>

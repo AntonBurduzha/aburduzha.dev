@@ -1,0 +1,142 @@
+---
+// Client architecture: shell, feature modules, headless engine, BFF, services, CDN
+import './figure.css';
+
+const features = [
+  ['browse', 'rows, cards'],
+  ['search', 'debounced'],
+  ['title page', 'SSR'],
+  ['player UI', 'controls'],
+];
+const services = ['catalog', 'recs', 'search', 'sessions', 'progress'];
+const side = [
+  { y: 52, h: 82, name: 'CDN', lines: ['manifests', 'segments'] },
+  { y: 146, h: 44, name: 'DRM license', lines: [] },
+  { y: 202, h: 44, name: 'QoE ingest', lines: [] },
+];
+---
+
+<figure class="sf-figure">
+  <svg
+    viewBox="0 0 560 418"
+    role="img"
+    aria-label="Client architecture. A web app made of an app shell with router, auth, layout and a persistent player slot; feature modules for browse, search, the title page and the player UI; a state layer with server cache, UI state and a player store; a headless player engine handling MSE, ABR and DRM; and a telemetry module. Pages talk to a backend-for-frontend, which calls the catalog, recommendations, search, playback sessions and progress services. The player engine talks directly to the CDN for manifests and segments and to the license server; telemetry goes to its own ingest."
+  >
+    <defs>
+      <marker
+        id="sf-arrow-arch"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path class="sf-arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+      </marker>
+    </defs>
+
+    <rect class="sf-box-muted" x="0" y="0" width="410" height="256" rx="10"></rect>
+    <text class="sf-title" x="12" y="22">Web app</text>
+    <text class="sf-small sf-muted" x="398" y="22" text-anchor="end"
+      >SSR shell, then SPA</text
+    >
+
+    <rect class="sf-box" x="12" y="34" width="386" height="36" rx="6"></rect>
+    <text x="24" y="57" font-weight="600">app shell</text>
+    <text class="sf-small sf-muted" x="112" y="57"
+      >router · auth · persistent player slot</text
+    >
+
+    {
+      features.map(([name, note], i) => (
+        <g>
+          <rect class="sf-box" x={12 + i * 98} y="82" width="92" height="46" rx="6" />
+          <text x={58 + i * 98} y="101" text-anchor="middle" font-weight="600">
+            {name}
+          </text>
+          <text class="sf-small sf-muted" x={58 + i * 98} y="119" text-anchor="middle">
+            {note}
+          </text>
+        </g>
+      ))
+    }
+
+    <rect class="sf-box" x="12" y="140" width="288" height="46" rx="6"></rect>
+    <text x="24" y="159" font-weight="600">state</text>
+    <text class="sf-small sf-muted" x="24" y="177"
+      >server cache · UI state · player store</text
+    >
+
+    <rect class="sf-box-accent" x="306" y="140" width="92" height="46" rx="6"></rect>
+    <text x="352" y="159" text-anchor="middle" font-weight="600">engine</text>
+    <text class="sf-small" x="352" y="177" text-anchor="middle">MSE·ABR·DRM</text>
+    <line class="sf-line" x1="352" y1="128" x2="352" y2="140"></line>
+
+    <rect class="sf-box" x="12" y="198" width="386" height="46" rx="6"></rect>
+    <text x="24" y="226" font-weight="600">telemetry</text>
+    <text class="sf-small sf-muted" x="116" y="226"
+      >QoE events, Web Vitals, beacons</text
+    >
+
+    <line class="sf-line" x1="205" y1="256" x2="205" y2="292" marker-end="url(#sf-arrow-arch)"
+    ></line>
+    <rect class="sf-box" x="0" y="294" width="410" height="40" rx="6"></rect>
+    <text x="14" y="319" font-weight="600">BFF</text>
+    <text class="sf-small sf-muted" x="58" y="319"
+      >one call per page, payload shaped per device</text
+    >
+
+    <line class="sf-line" x1="205" y1="334" x2="205" y2="352"></line>
+    <line class="sf-line" x1="38" y1="352" x2="372" y2="352"></line>
+    {
+      services.map((name, i) => (
+        <g>
+          <line
+            class="sf-line"
+            x1={38 + i * 83.5}
+            y1="352"
+            x2={38 + i * 83.5}
+            y2="368"
+            marker-end="url(#sf-arrow-arch)"
+          />
+          <rect class="sf-box" x={i * 83.5} y="370" width="76" height="40" rx="6" />
+          <text class="sf-small" x={38 + i * 83.5} y="395" text-anchor="middle">
+            {name}
+          </text>
+        </g>
+      ))
+    }
+
+    {
+      side.map((box) => (
+        <g>
+          <rect class="sf-box" x="440" y={box.y} width="120" height={box.h} rx="6" />
+          <text
+            x="500"
+            y={box.lines.length ? box.y + 26 : box.y + 27}
+            text-anchor="middle"
+            font-weight="600"
+          >
+            {box.name}
+          </text>
+          {box.lines.map((line, j) => (
+            <text class="sf-small sf-muted" x="500" y={box.y + 48 + j * 18} text-anchor="middle">
+              {line}
+            </text>
+          ))}
+        </g>
+      ))
+    }
+    <line class="sf-line" x1="398" y1="152" x2="438" y2="104" marker-end="url(#sf-arrow-arch)"
+    ></line>
+    <line class="sf-line" x1="398" y1="168" x2="438" y2="168" marker-end="url(#sf-arrow-arch)"
+    ></line>
+    <line class="sf-line" x1="398" y1="224" x2="438" y2="224" marker-end="url(#sf-arrow-arch)"
+    ></line>
+  </svg>
+  <figcaption>
+    Pages go through the BFF. The player engine goes straight to the CDN and the license
+    server, so the hot path skips your API.
+  </figcaption>
+</figure>

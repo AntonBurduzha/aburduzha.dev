@@ -1,0 +1,123 @@
+.sf-figure svg {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  margin: 0 auto;
+  font-family: inherit;
+  overflow: visible;
+}
+
+.sf-figure text {
+  fill: var(--theme-foreground);
+  font-size: 14px;
+}
+
+.sf-figure .sf-small {
+  font-size: 12px;
+}
+
+.sf-figure .sf-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sf-figure .sf-muted {
+  opacity: 0.65;
+}
+
+.sf-figure .sf-red {
+  fill: var(--theme-red);
+}
+
+.sf-figure .sf-yellow {
+  fill: var(--theme-yellow);
+}
+
+.sf-figure .sf-green {
+  fill: var(--theme-green);
+}
+
+.sf-figure .sf-accent {
+  fill: var(--theme-accent);
+}
+
+.sf-figure .sf-cyan {
+  fill: var(--theme-cyan);
+}
+
+.sf-figure .sf-magenta {
+  fill: var(--theme-magenta);
+}
+
+.sf-figure .sf-other {
+  fill: color-mix(in srgb, var(--theme-foreground) 35%, transparent);
+}
+
+.sf-figure .sf-box {
+  fill: color-mix(in srgb, var(--theme-foreground) 6%, transparent);
+  stroke: color-mix(in srgb, var(--theme-foreground) 35%, transparent);
+  stroke-width: 1.5;
+}
+
+.sf-figure .sf-box-accent {
+  fill: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  stroke: var(--theme-accent);
+  stroke-width: 1.5;
+}
+
+.sf-figure .sf-line {
+  stroke: color-mix(in srgb, var(--theme-foreground) 55%, transparent);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.sf-figure .sf-limit {
+  stroke: var(--theme-red);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.sf-figure .sf-arrowhead {
+  fill: color-mix(in srgb, var(--theme-foreground) 55%, transparent);
+}
+
+.sf-figure .sf-box-danger {
+  fill: color-mix(in srgb, var(--theme-red) 12%, transparent);
+  stroke: var(--theme-red);
+  stroke-width: 1.5;
+}
+
+.sf-figure .sf-box-muted {
+  fill: none;
+  stroke: color-mix(in srgb, var(--theme-foreground) 35%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.sf-figure .sf-stroke-accent {
+  stroke: var(--theme-accent);
+  stroke-width: 2;
+  fill: none;
+}
+
+.sf-figure .sf-stroke-cyan {
+  stroke: var(--theme-cyan);
+  stroke-width: 2;
+  fill: none;
+}
+
+.sf-figure .sf-band {
+  fill: color-mix(in srgb, var(--theme-green) 14%, transparent);
+}
+
+.sf-figure .sf-area {
+  fill: color-mix(in srgb, var(--theme-cyan) 30%, transparent);
+  stroke: var(--theme-cyan);
+  stroke-width: 1.5;
+}
+
+.sf-figure .sf-grid {
+  stroke: color-mix(in srgb, var(--theme-foreground) 15%, transparent);
+  stroke-width: 1;
+}

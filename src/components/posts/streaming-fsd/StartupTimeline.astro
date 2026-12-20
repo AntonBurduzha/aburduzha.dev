@@ -1,0 +1,113 @@
+---
+// Click to first frame: cold path vs a path warmed up on hover (illustrative timings)
+import './figure.css';
+
+const x0 = 150;
+const scale = 0.3; // px per ms
+const x = (ms: number) => x0 + ms * scale;
+const rowH = 24;
+
+type Bar = { label: string; from: number; to: number; cls?: string; note?: string };
+
+const sections: { title: string; top: number; frame: number; bars: Bar[] }[] = [
+  {
+    title: 'Cold: everything starts on click',
+    top: 30,
+    frame: 1200,
+    bars: [
+      { label: 'playback session', from: 0, to: 250 },
+      { label: 'manifest', from: 250, to: 450 },
+      { label: 'DRM license', from: 450, to: 750 },
+      { label: 'init + 1st segment', from: 450, to: 1050 },
+      { label: 'decode', from: 1050, to: 1200, cls: 'sf-accent' },
+    ],
+  },
+  {
+    title: 'Warm: prefetched while the card was hovered',
+    top: 210,
+    frame: 450,
+    bars: [
+      { label: 'session, manifest', from: 0, to: 0, note: 'on hover' },
+      { label: '1st segment', from: 0, to: 0, note: 'on hover' },
+      { label: 'DRM license', from: 0, to: 300 },
+      { label: 'decode', from: 300, to: 450, cls: 'sf-accent' },
+    ],
+  },
+];
+const ticks = [0, 400, 800, 1200];
+const axisY = 364;
+---
+
+<figure class="sf-figure">
+  <svg
+    viewBox="0 0 560 396"
+    role="img"
+    aria-label="Illustrative timeline from click to first frame. Cold path: the playback session call takes 0 to 250 milliseconds, the manifest 250 to 450, then the DRM license and the init plus first segment load in parallel until about 1050, and decoding gives the first frame at about 1.2 seconds. Warm path: the session, manifest and first segment were fetched while the card was hovered, so only the license request and decoding remain after the click, and the first frame arrives at about 450 milliseconds."
+  >
+    {
+      sections.map((s) => (
+        <g>
+          <text class="sf-title" x="0" y={s.top}>
+            {s.title}
+          </text>
+          {s.bars.map((b, i) => {
+            const y = s.top + 14 + i * rowH;
+            return (
+              <g>
+                <text class="sf-small" x={x0 - 10} y={y + 12} text-anchor="end">
+                  {b.label}
+                </text>
+                {b.to > b.from ? (
+                  <rect
+                    class={b.cls ?? 'sf-cyan'}
+                    x={x(b.from)}
+                    y={y + 2}
+                    width={(b.to - b.from) * scale}
+                    height="14"
+                    rx="3"
+                    opacity="0.85"
+                  />
+                ) : (
+                  <text class="sf-small sf-muted" x={x0} y={y + 12}>
+                    {b.note}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          <line
+            class="sf-limit"
+            x1={x(s.frame)}
+            y1={s.top + 10}
+            x2={x(s.frame)}
+            y2={s.top + 18 + s.bars.length * rowH}
+          />
+          <text
+            class="sf-small"
+            x={s.frame > 800 ? x(s.frame) - 6 : x(s.frame) + 6}
+            text-anchor={s.frame > 800 ? 'end' : 'start'}
+            y={s.top + 4 + s.bars.length * rowH + 30}
+            font-weight="600"
+          >
+            first frame ≈ {s.frame} ms
+          </text>
+        </g>
+      ))
+    }
+    <line class="sf-grid" x1={x0} y1={axisY} x2={x(1300)} y2={axisY}></line>
+    {
+      ticks.map((t) => (
+        <g>
+          <line class="sf-grid" x1={x(t)} y1={axisY - 4} x2={x(t)} y2={axisY + 4} />
+          <text class="sf-small sf-muted" x={x(t)} y={axisY + 20} text-anchor="middle">
+            {t === 0 ? 'click' : `${t} ms`}
+          </text>
+        </g>
+      ))
+    }
+  </svg>
+  <figcaption>
+    Illustrative timings. Hover prefetch takes the serial round trips off the critical path.
+    The license is usually what's left.
+  </figcaption>
+</figure>

@@ -1,0 +1,103 @@
+---
+// QoE metrics per session and how they travel from the player to dashboards
+import './figure.css';
+
+const stages = [
+  ['events', 'from engine'],
+  ['summary', 'per session'],
+  ['beacon', 'batched'],
+  ['ingest', '+ CDN logs'],
+  ['dashboards', 'alerts, A/B'],
+];
+const metrics: [string, string, string][] = [
+  ['time to first frame', 'click → first frame', '< 2 s p75'],
+  ['rebuffer ratio', 'stall time ÷ watch time', '< 1 %'],
+  ['exits before start', 'left before frame 1', 'trend ↓'],
+  ['playback failures', 'fatal errors ÷ attempts', '< 0.5 %'],
+  ['average bitrate', 'per device class', 'trend ↑'],
+];
+const sw = 100;
+const gap = 15;
+---
+
+<figure class="sf-figure">
+  <svg
+    viewBox="0 0 560 330"
+    role="img"
+    aria-label="How quality is measured. Player events from the engine and the video element are aggregated per session, sent as batched and sampled beacons, ingested and joined with CDN logs that carry CMCD fields, then shown on dashboards with alerts and A/B comparisons. Five metrics with example targets: time to first frame under 2 seconds at p75, rebuffer ratio under 1 percent, exits before start trending down, playback failures under 0.5 percent, and average bitrate per device class trending up."
+  >
+    <defs>
+      <marker
+        id="sf-arrow-qoe"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path class="sf-arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+      </marker>
+    </defs>
+    {
+      stages.map(([name, note], i) => (
+        <g>
+          <rect
+            class={i === 1 ? 'sf-box-accent' : 'sf-box'}
+            x={i * (sw + gap)}
+            y="10"
+            width={sw}
+            height="50"
+            rx="6"
+          />
+          <text x={i * (sw + gap) + sw / 2} y="31" text-anchor="middle" font-weight="600">
+            {name}
+          </text>
+          <text class="sf-small sf-muted" x={i * (sw + gap) + sw / 2} y="49" text-anchor="middle">
+            {note}
+          </text>
+          {i < stages.length - 1 && (
+            <line
+              class="sf-line"
+              x1={i * (sw + gap) + sw + 1}
+              y1="35"
+              x2={(i + 1) * (sw + gap) - 2}
+              y2="35"
+              marker-end="url(#sf-arrow-qoe)"
+            />
+          )}
+        </g>
+      ))
+    }
+    <rect class="sf-box-muted" x="230" y="78" width="215" height="30" rx="6"></rect>
+    <text class="sf-small" x="337" y="98" text-anchor="middle">CDN logs with CMCD fields</text>
+    <line class="sf-line" x1="400" y1="78" x2="400" y2="62" marker-end="url(#sf-arrow-qoe)"
+    ></line>
+
+    <text class="sf-title" x="0" y="142">Per-session metrics</text>
+    <text class="sf-small sf-muted" x="560" y="142" text-anchor="end">example target</text>
+    {
+      metrics.map(([name, def, target], i) => {
+        const y = 156 + i * 34;
+        return (
+          <g>
+            <line class="sf-grid" x1="0" y1={y} x2="560" y2={y} />
+            <text x="0" y={y + 22} font-weight="600">
+              {name}
+            </text>
+            <text class="sf-small sf-muted" x="190" y={y + 22}>
+              {def}
+            </text>
+            <text class="sf-small" x="560" y={y + 22} text-anchor="end" font-weight="600">
+              {target}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Targets are the ones you propose in the requirements, not industry standards. Say them out
+    loud early and come back to them here.
+  </figcaption>
+</figure>

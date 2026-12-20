@@ -1,0 +1,104 @@
+---
+// Player states and the transitions between them
+import './figure.css';
+
+const W = 96;
+const H = 34;
+type Node = { id: string; x: number; y: number; cls?: string };
+const nodes: Node[] = [
+  { id: 'ended', x: 330, y: 40 },
+  { id: 'idle', x: 60, y: 130 },
+  { id: 'loading', x: 190, y: 130 },
+  { id: 'playing', x: 330, y: 130, cls: 'sf-box-accent' },
+  { id: 'paused', x: 470, y: 130 },
+  { id: 'fatal', x: 60, y: 240, cls: 'sf-box-danger' },
+  { id: 'error', x: 190, y: 240, cls: 'sf-box-danger' },
+  { id: 'buffering', x: 330, y: 240 },
+  { id: 'seeking', x: 470, y: 240 },
+];
+
+// [x1, y1, x2, y2] in absolute coordinates, arrowhead at the end
+const edges: [number, number, number, number][] = [
+  [108, 130, 140, 130], // idle -> loading
+  [238, 130, 280, 130], // loading -> playing
+  [378, 124, 420, 124], // playing -> paused
+  [422, 136, 380, 136], // paused -> playing
+  [330, 113, 330, 59], // playing -> ended
+  [322, 147, 322, 221], // playing -> buffering
+  [338, 223, 338, 149], // buffering -> playing
+  [470, 147, 470, 221], // paused -> seeking
+  [374, 147, 426, 221], // playing -> seeking
+  [422, 240, 380, 240], // seeking -> buffering
+  [282, 240, 240, 240], // buffering -> error
+  [182, 147, 182, 221], // loading -> error
+  [198, 223, 198, 149], // error -> loading (retry)
+  [142, 240, 110, 240], // error -> fatal
+];
+
+const labels: [number, number, string, string?][] = [
+  [124, 108, 'load', 'middle'],
+  [259, 108, 'canplay', 'middle'],
+  [314, 178, 'buffer empty', 'end'],
+  [346, 204, 'goal met', 'start'],
+  [174, 186, 'fails', 'end'],
+  [206, 206, 'retry', 'start'],
+  [261, 278, 'stall timeout', 'middle'],
+  [126, 278, 'license, geo,', 'middle'],
+  [126, 292, 'stream limit', 'middle'],
+];
+---
+
+<figure class="sf-figure">
+  <svg
+    viewBox="0 0 520 300"
+    role="img"
+    aria-label="Player state machine. Idle goes to loading on load, loading goes to playing on canplay. Playing and paused switch both ways. Playing goes to ended. Playing goes to buffering when the buffer is empty, and back to playing when the buffer goal is met. Playing or paused go to seeking, and seeking goes to buffering. Loading can fail into error, and buffering goes to error after a stall timeout. Error retries back into loading with backoff, or becomes fatal for license, geo or stream-limit errors."
+  >
+    <defs>
+      <marker
+        id="sf-arrow-fsm"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path class="sf-arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+      </marker>
+    </defs>
+    {
+      edges.map(([x1, y1, x2, y2]) => (
+        <line class="sf-line" x1={x1} y1={y1} x2={x2} y2={y2} marker-end="url(#sf-arrow-fsm)" />
+      ))
+    }
+    {
+      nodes.map((n) => (
+        <g>
+          <rect
+            class={n.cls ?? 'sf-box'}
+            x={n.x - W / 2}
+            y={n.y - H / 2}
+            width={W}
+            height={H}
+            rx="17"
+          />
+          <text x={n.x} y={n.y + 5} text-anchor="middle" font-weight="600">
+            {n.id}
+          </text>
+        </g>
+      ))
+    }
+    {
+      labels.map(([x, y, text, anchor]) => (
+        <text class="sf-small sf-muted" x={x} y={y} text-anchor={anchor ?? 'start'}>
+          {text}
+        </text>
+      ))
+    }
+  </svg>
+  <figcaption>
+    One state field instead of a pile of booleans. Controls, analytics and the mini-player
+    all read from it.
+  </figcaption>
+</figure>

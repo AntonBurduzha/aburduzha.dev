@@ -1,0 +1,198 @@
+---
+title: 'Frontend System Design: A Video Streaming Platform'
+description: 'How to answer "design a Netflix-like app" in a frontend system design interview at senior, staff or tech lead level: scope, architecture, API, the player, and how you measure quality.'
+published: 2026-12-20
+draft: false
+tags: ['system design', 'frontend', 'interview', 'video streaming']
+---
+
+import ArchitectureMap from '~/components/posts/streaming-fsd/ArchitectureMap.astro';
+import StartupTimeline from '~/components/posts/streaming-fsd/StartupTimeline.astro';
+import AbrLadder from '~/components/posts/streaming-fsd/AbrLadder.astro';
+import PlayerStateMachine from '~/components/posts/streaming-fsd/PlayerStateMachine.astro';
+import QoePipeline from '~/components/posts/streaming-fsd/QoePipeline.astro';
+
+"Design a video streaming platform" is one of the most common frontend system design questions, and it hides two problems. One is content discovery: rows of cards, search, a title page, the same things any large catalog site has. The other is a stateful media player that has to start fast, keep playing on a bad network and protect licensed content. Most of the interview is decided by the second.
+
+This is the answer I'd give for a senior, staff or tech lead role. It follows the usual RADIO order (requirements, architecture, data model, interface, optimizations) with a deep dive on the player in the middle. At this level the interviewer is looking for scope you chose on purpose, trade-offs you can defend, numbers behind "fast", and a plan for knowing it works in production.
+
+## Requirements and scope
+
+Spend the first five minutes here, and write the list where the interviewer can see it.
+
+Functional:
+
+- Browse: a personalized home page with a hero banner and rows such as continue watching, trending and picks for you.
+- Search by title, genre or person, with results as you type.
+- Title page: synopsis, episodes, cast, rating.
+- Playback: automatic quality with a manual override, subtitles and audio tracks, resume where you left off, next episode.
+- Hover previews on cards, and thumbs up or down.
+
+Non-functional, with numbers you propose:
+
+- Time to first frame under 2 seconds at p75 on a typical broadband connection.
+- Rebuffer ratio (time stalled divided by watch time) under 1%.
+- Browse pages with good Core Web Vitals: LCP under 2.5 s, INP under 200 ms, CLS under 0.1.
+- Desktop and mobile browsers, iPhone Safari included, with a path to a TV app on the same codebase.
+- WCAG 2.2 AA, player controls and captions included.
+- A localized UI, with subtitle and audio languages independent of the UI language.
+
+Then say what's out of scope: uploads and creator tools, live streaming, comments, payments, admin. Add that live would change the player (manifest refresh, latency targets) and you can come back to it. This takes ten seconds and is one of the clearest seniority signals in the interview.
+
+:::tip
+If you're asked for the single most important requirement, pick one: playback starts fast and doesn't stall. Everything in browse exists to get the user into a stream.
+:::
+
+## Architecture
+
+<ArchitectureMap />
+
+**Rendering.** Browse and title pages are server-rendered or streamed, so the first paint already has the hero, posters and titles. That helps LCP, and title pages can rank in search. After hydration the app runs as a single-page app, because a full page load would tear down the player. The player is client-only; on the server you only reserve its box.
+
+**Modules.** Split the client by feature: browse, search, title page, player. Each owns its components, data fetching and routes, and all of them share a design system and the app shell. Whether they ship as one app or as micro-frontends depends on how many teams you have. With three or four, a modular monolith is simpler and faster: one router, one copy of the framework, shared state without a message bus. Micro-frontends pay off when many teams need to deploy on their own schedules, and even then the player stays one shared package.
+
+**State.** Mixing these three kinds is the most common architecture mistake in this question:
+
+- Server cache: rows, titles, search results. A query cache such as TanStack Query, SWR or Apollo handles deduplication, staleness and refetching.
+- UI state: open menus, the focused row, the selected season. Local state or a small store.
+- Player state: current state, position, buffer, selected tracks. It changes several times a second, so it lives in its own store outside the render tree, and components subscribe only to the slices they show. Re-rendering the page on every `timeupdate` is how players get janky on TVs.
+
+**Persistent playback.** Mount the `<video>` element once, in a slot in the app shell above the router. Routes render a placeholder, and the player is portaled into it or positioned over it. When the user navigates away mid-episode, the element stays mounted and shrinks into a mini-player or goes Picture-in-Picture. Unmounting it would throw away the buffer, the DRM session and the decoder, and getting them back costs another second or two. Average answers rarely cover this, so raise it yourself.
+
+**BFF.** Pages talk to a backend-for-frontend instead of a dozen services. It composes the home page in one call and shapes the payload per device: fewer rows and bigger images for a TV, smaller posters for a phone. The player engine skips it and goes straight to the CDN and the license server, to keep the hot path short.
+
+## Data model and API
+
+Pick REST or GraphQL quickly and give one reason. For example: REST from the BFF for composed pages (GraphQL if the company already runs it), and media as plain HTTP from the CDN, cached at the edge. Both over HTTP/2 or HTTP/3.
+
+The shapes that matter:
+
+```ts
+type Title = {
+  id: string;
+  name: string;
+  kind: 'movie' | 'series';
+  artwork: { poster: string; backdrop: string }; // CDN URLs, sized per device by the BFF
+  genres: string[];
+  maturityRating: string;
+  progress?: { positionSec: number; durationSec: number };
+};
+
+type Row = {
+  id: string;
+  kind: 'continue' | 'trending' | 'personalized';
+  title: string;
+  items: Title[];
+  nextCursor?: string;
+};
+
+type PlaybackSession = {
+  sessionId: string;
+  manifestUrl: string; // signed, short-lived
+  licenseUrl: string;
+  resumeAtSec: number;
+  tracks: { audio: string[]; subtitles: { lang: string; url: string }[] };
+  maxResolution: '720p' | '1080p' | '2160p'; // what this device and plan may play
+};
+```
+
+And the endpoints:
+
+- `GET /home` returns the hero and the first rows, and `GET /rows/:id?cursor=` pages a row as it scrolls into view. Use cursors, because a personalized feed can change between requests and page numbers would skip or repeat items.
+- `GET /search?q=&cursor=` is debounced on the client (around 250 ms). Each new keystroke aborts the previous request with an `AbortController`, so an old response can't overwrite a newer one.
+- `POST /playback-sessions { titleId, episodeId }` returns a `PlaybackSession`: everything the player needs to start, in one call. The server decides here whether this user may play at all (subscription, region, concurrent streams) and at what maximum quality.
+- `POST /playback-sessions/:id/progress { positionSec }` is a heartbeat every 10 seconds or so, plus an immediate write on pause, on seek and when the page is hidden. That last one goes through `navigator.sendBeacon` so it survives the tab closing. The server keeps only the latest position per session, so duplicate or late writes do no harm.
+- `POST /titles/:id/rating { value }`, applied optimistically in the UI.
+
+Plain request-response is enough, since catalog data barely changes during a viewing session. WebSockets or server-sent events would only pay off for live features like chat, which are out of scope.
+
+## The player
+
+Expect the interviewer to push hardest here.
+
+### Engine and UI are separate
+
+The engine is headless. It parses manifests, fetches segments, feeds them to the browser through Media Source Extensions (MSE), runs the bitrate logic and talks to DRM. In practice that's Shaka Player, hls.js or dash.js behind your own interface. The UI on top is yours: controls, track menus, keyboard shortcuts, mini-player chrome. One engine then drives the full player, the mini-player, muted hover previews and the TV app, each with its own UI, and you can swap the library without touching the controls.
+
+Keep formats brief. Each title is encoded into a ladder of renditions (say, 480p up to 4K), cut into segments a few seconds long and described by an HLS (`.m3u8`) or DASH (`.mpd`) manifest. Packaging as CMAF lets one set of fMP4 segments serve both, so you store and cache one copy instead of two.
+
+iPhone Safari had no MSE until iOS 17.1 added ManagedMediaSource, a variant where the browser tells the player when it may fetch. Feature-detect it and fall back to native HLS in the `<video>` element where it's missing.
+
+### Getting to the first frame
+
+<StartupTimeline />
+
+Starting playback is a chain of round trips: create the session, fetch the manifest, get a DRM license, fetch the init and first media segments, decode. Every step you move before the click comes straight off time to first frame.
+
+- Start low. A modest first rendition arrives quickly, and the player climbs from there. Users prefer a soft picture now to a sharp one three seconds later.
+- Prefetch on intent. When a card has been hovered for about 300 ms, or focused on a TV, create the playback session and fetch the manifest, and on a fast connection the first segment too. Skip it when data saver is on (`navigator.connection.saveData`, where supported) or the connection is slow, and cap how many prefetches run at once. Near the end of an episode, prefetch the next one the same way.
+- Load in priority order: player and first segment, then title metadata, then the recommendation rows, which can wait a second.
+- Give the player a fixed aspect ratio so nothing shifts when it appears.
+
+### Adaptive bitrate
+
+<AbrLadder />
+
+The adaptive bitrate (ABR) rule picks the rendition for the next segment. It comes in three families. Throughput-based rules estimate bandwidth from recent downloads, smoothed, and pick the highest rendition below it with a safety margin. Buffer-based rules decide from how many seconds are buffered; BOLA is the best-known one, stable once the buffer is full but blind at startup. Hybrids use throughput at startup and the buffer once it fills, which is what dash.js does by default.
+
+Interviewers listen for three mistakes: trusting the first segment's download speed, ignoring the buffer, and switching so often the picture flickers. Two rules sit above the algorithm. Cap the ladder by device, since 4K is wasted on a 400-pixel mini-player and some renditions are too heavy for the hardware (`navigator.mediaCapabilities.decodingInfo()` tells you which). And a data saver setting or a manual quality choice always beats ABR.
+
+A bigger buffer rides out longer network drops, but it costs memory, which TVs are short on, and wastes bandwidth when people quit early. Library defaults give a sense of scale: Shaka aims for 10 seconds ahead and needs 2 to start or resume, and hls.js buffers up to 30. Segment length is a similar trade-off: 2-second segments adapt faster, 6-second ones mean fewer requests and better compression.
+
+### One state machine
+
+<PlayerStateMachine />
+
+Model the player as an explicit state machine instead of `isPlaying`, `isLoading` and `hasError` flags that drift apart. The UI renders from the state, analytics records the transitions (time in `buffering` is your rebuffer metric), and the mini-player reads the same state as the full player.
+
+Errors come in two groups. Recoverable ones are handled quietly: retry a failed segment with exponential backoff, drop to a lower rendition, or switch CDN if the session lists more than one. Fatal ones get a specific message and a way out: the license was denied, the title isn't available in this region, or the account is at its stream limit. A generic "Playback error" for a stream limit turns into a support ticket.
+
+### DRM and access
+
+Licensed content is encrypted, and the browser decrypts it through Encrypted Media Extensions (EME) with a key system per platform: Widevine in Chrome, Firefox and Android, PlayReady in Edge and on Windows, FairPlay in Safari. The engine gets keys from the license server with the session token. The highest allowed resolution often depends on how secure the device's DRM is, which is why the session carries `maxResolution`. Segment URLs are signed and expire quickly, so a shared link stops working. The server enforces concurrent stream limits, at session creation and through the heartbeat, and the client only renders the result. Interviewers rarely want more depth on DRM than knowing where these pieces sit.
+
+### Clean up after yourself
+
+On unmount or a title change, abort in-flight requests, detach the `MediaSource`, revoke object URLs and close the DRM session, or the player leaks memory and keeps downloading. And don't put `preload="auto"` on preview videos in a feed: every card would start downloading, costing users data and you CDN money.
+
+## Measuring quality
+
+<QoePipeline />
+
+The last step is showing how you'd know the targets from the first five minutes are met. Track quality of experience (QoE) per playback session:
+
+- Time to first frame, from the click to the first rendered frame.
+- Rebuffer ratio, stalled time divided by watch time, the metric most closely tied to people giving up.
+- Exits before start: sessions abandoned before the first frame, which often show slow startup better than the median does.
+- Playback failures, fatal errors per attempt, broken down by error type, device and CDN.
+- Average bitrate, per device class.
+
+Browse pages get the usual Core Web Vitals.
+
+The client rolls player events into a session summary and sends it in batches with `sendBeacon`, with a final one when the page is hidden. Sample the noisy event streams, never the failures. Common Media Client Data (CMCD) attaches the player's state to every segment request: session ID, buffer length, requested bitrate, whether the buffer is starving. With it, CDN logs join up with player metrics, so when rebuffering spikes you can tell whether it's one CDN region, one device type or your last release.
+
+Alert on the p75 and p95 of these metrics, and ship player changes such as a new ABR rule or buffer size as A/B tests measured against them.
+
+## Performance, accessibility and localization
+
+Performance follows the priority order above. Virtualize long rows and the feed, and keep few cards mounted on TVs. Serve posters as AVIF or WebP with `srcset`, lazy-load everything below the first rows, and give the hero image `fetchpriority="high"`. Code-split the player so browse pages don't download it, and `preconnect` to the CDN when the user shows intent. During fast scrolling, render only thumbnails and titles, and load metadata and previews once it stops.
+
+Hiding native controls means rebuilding what they gave you: labeled buttons, a keyboard map (space, arrows, `f`, `m`, `c`), visible focus, and an `aria-live` region that announces changes like "buffering" or "subtitles on". Captions are WebVTT files fetched only when selected, and users can change their size, color and background. On a TV all of this goes through spatial navigation with a remote, so every control has to be reachable with four arrow keys.
+
+For localization, detect the language but let users change it. Use `Intl` for dates, numbers and durations, logical CSS properties so right-to-left layouts work, and subtitle and audio preferences stored separately from the UI language.
+
+## Wrapping up
+
+A checklist for the interview:
+
+1. Requirements: functional and non-functional, numbers on startup and rebuffering, what's out of scope.
+2. Architecture: SSR shell then SPA, feature modules, three kinds of state, a persistent player above the router, a BFF.
+3. API: one playback-session call, cursor pagination, debounced and abortable search, idempotent progress heartbeats.
+4. Player: headless engine under your own UI, startup path and prefetch, ABR that watches the buffer, a state machine, recoverable and fatal errors, DRM at the right depth, cleanup.
+5. Quality: QoE metrics tied to your targets, beacons, CMCD, alerts, A/B tests.
+
+Follow-ups worth preparing:
+
+- **Add live streaming?** The manifest refreshes as segments appear, low-latency HLS brings delay down to a few seconds, the buffer shrinks, and chat or reactions move to WebSockets.
+- **Offline downloads?** Usually native apps only, because they need persistent DRM licenses and storage the web doesn't reliably give you. On the web, cache metadata and progress in IndexedDB and sync when the connection returns.
+- **A TV app?** Same engine and data layer, a new UI built for a remote and little memory, and much stricter performance budgets.
