@@ -1,0 +1,101 @@
+---
+// Mieru's budgets on the Core Web Vitals scale; each row has its own scale
+import './figure.css';
+
+const rows = [
+  { name: 'LCP', good: 2500, poor: 4000, max: 5000, budget: 2000, unit: ' ms' },
+  { name: 'INP', good: 200, poor: 500, max: 600, budget: 100, unit: ' ms' },
+  { name: 'CLS', good: 0.1, poor: 0.25, max: 0.3, budget: 0.05, unit: '' },
+];
+const W = 480;
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 252"
+    role="img"
+    aria-label="Mieru's budgets against Google's thresholds. LCP: good up to 2500 milliseconds, poor above 4000, Mieru's budget 2000. INP: good up to 200, poor above 500, Mieru's budget 100. CLS: good up to 0.1, poor above 0.25, Mieru's budget 0.05."
+  >
+    {
+      rows.map((r, i) => {
+        const y = 24 + i * 84;
+        const px = (v: number) => (v / r.max) * W;
+        return (
+          <g>
+            <text class="fo-title" x="0" y={y - 6}>
+              {r.name}
+            </text>
+            <text
+              class="fo-small fo-bold fo-accent"
+              x={px(r.budget)}
+              y={y - 6}
+              text-anchor="middle"
+            >
+              {`Mieru ${r.budget}${r.unit}`}
+            </text>
+            <rect class="fo-zone-good" x="0" y={y} width={px(r.good)} height="30" />
+            <rect
+              class="fo-zone-mid"
+              x={px(r.good)}
+              y={y}
+              width={px(r.poor) - px(r.good)}
+              height="30"
+            />
+            <rect
+              class="fo-zone-poor"
+              x={px(r.poor)}
+              y={y}
+              width={W - px(r.poor)}
+              height="30"
+            />
+            <text class="fo-small" x="10" y={y + 19}>
+              good
+            </text>
+            <text
+              class="fo-small"
+              x={(px(r.good) + px(r.poor)) / 2}
+              y={y + 19}
+              text-anchor="middle"
+            >
+              needs work
+            </text>
+            <text
+              class="fo-small"
+              x={(px(r.poor) + W) / 2}
+              y={y + 19}
+              text-anchor="middle"
+            >
+              poor
+            </text>
+            <line
+              class="fo-mark"
+              x1={px(r.budget)}
+              y1={y - 2}
+              x2={px(r.budget)}
+              y2={y + 32}
+            />
+            <text
+              class="fo-small fo-muted"
+              x={px(r.good)}
+              y={y + 46}
+              text-anchor="middle"
+            >
+              {`${r.good}${r.unit}`}
+            </text>
+            <text
+              class="fo-small fo-muted"
+              x={px(r.poor)}
+              y={y + 46}
+              text-anchor="middle"
+            >
+              {`${r.poor}${r.unit}`}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Mieru's budgets against Google's thresholds, all at p75. Each row has its own scale.
+  </figcaption>
+</figure>

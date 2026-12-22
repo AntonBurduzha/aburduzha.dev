@@ -1,0 +1,302 @@
+---
+title: 'Who Watches the Dashboard? Frontend Observability with Faro and Terraform'
+description: 'How the Mieru dashboard reports its own web vitals and errors from real browsers: what each metric means, why I picked Grafana Faro, what it must never send, and how Terraform ships the app and its alerts.'
+published: 2026-12-22
+draft: false
+tags: ['frontend', 'observability', 'grafana', 'terraform']
+---
+
+import SignalPath from '~/components/posts/frontend-observability/SignalPath.astro';
+import VitalsTimeline from '~/components/posts/frontend-observability/VitalsTimeline.astro';
+import BudgetScale from '~/components/posts/frontend-observability/BudgetScale.astro';
+import LabVsField from '~/components/posts/frontend-observability/LabVsField.astro';
+import LoadBudget from '~/components/posts/frontend-observability/LoadBudget.astro';
+import ScrubPayload from '~/components/posts/frontend-observability/ScrubPayload.astro';
+import ReloadBug from '~/components/posts/frontend-observability/ReloadBug.astro';
+import TerraformPipeline from '~/components/posts/frontend-observability/TerraformPipeline.astro';
+import AlertLogic from '~/components/posts/frontend-observability/AlertLogic.astro';
+
+Mieru is my side project, a privacy-first web analytics tool. It can tell a shop owner how many people opened their site yesterday. Until this week it couldn't tell me whether its own dashboard had crashed in someone's browser.
+
+The backend was covered. The server sends metrics, logs and traces to Grafana Cloud, and a [deploy drill](/posts/mieru-deploy-drill) counts every event through a restart. All of that stops at the edge of the server. If a chart took six seconds to appear on an old laptop, or a page died on a JavaScript error, every graph I had stayed green.
+
+Task T30 closed that gap, under three constraints:
+
+1. Watching the page must not slow the page.
+2. A privacy product can't leak its own users' data to its monitoring.
+3. When the monitoring breaks, I have to find out.
+
+<SignalPath />
+
+## Five numbers for one page load
+
+Browsers can measure how a page felt to load and use. Five metrics cover most of it.
+
+<VitalsTimeline />
+
+- **TTFB**, time to first byte: how long until the server's answer starts to arrive. It includes DNS, TLS and redirects, so a bad value points at the network or the server.
+- **FCP**, first contentful paint: when the first text or image shows up and the page stops being blank.
+- **LCP**, largest contentful paint: when the biggest text block or image in view is painted. It's the closest of the five to "the page has loaded".
+- **INP**, interaction to next paint: how long a click, tap or key press waits before the screen changes. It reports close to the worst interaction of the visit, so one frozen menu is enough to spoil it.
+- **CLS**, cumulative layout shift: how much the content jumps around. It's a score with no unit, and it's what you feel when a button moves as you reach for it.
+
+LCP, INP and CLS are Google's Core Web Vitals. TTFB and FCP help explain a bad LCP: if TTFB is fine and LCP isn't, the time went into my JavaScript or my API calls.
+
+### Why p75
+
+Page loads don't have a useful average, because one visitor on hotel Wi-Fi can drag it anywhere. The convention is the 75th percentile: three loads out of four were at least this good. It ignores the strangest outliers and still notices when a quarter of the visits are slow.
+
+<BudgetScale />
+
+Mieru's budgets are stricter than Google's "good". The dashboard is one page with a chart and four breakdown panels, so if it can't beat a line meant for the whole web, I did something wrong.
+
+![Grafana panels for the Mieru dashboard: p75 of TTFB, FCP and LCP, then CLS, then INP](./vitals-overview.webp)
+
+This is the first hour of data in Grafana. Nearly all of it is a script I pointed at the login and sign-up pages, 30 visits from one machine, so it shows that the pipeline works and says little about real users. LCP settles around 900 ms, INP stays under 65 ms and CLS is close to zero. The long diagonal lines only join an earlier visit to the scripted ones.
+
+### Two more signals
+
+A fast page can still be broken, so Faro also collects JavaScript errors and failed API calls. The errors come from uncaught exceptions, rejected promises and the router's error screen. For the API, a small hook in the client pushes an `api_error` event:
+
+```ts title="apps/web/src/api/client.ts"
+// A 4xx is the app working (a wrong form, a missing site); a 5xx is the api failing
+if (error.status >= 500) reportApiError({ route: schemaPath, status: error.status })
+```
+
+`schemaPath` is the route's template, such as `/api/v1/sites/{site_id}/stats/aggregate`. All sites land in one group, and no id leaves the browser.
+
+## Lab and field
+
+There are two ways to get these numbers. A lab test loads the page on a machine you control. Field data comes from the browsers of real users.
+
+<LabVsField />
+
+The lab side is Lighthouse CI, on every pull request: five pages, three runs each, and the median has to fit the budget.
+
+```js title="apps/web/lighthouserc.mjs"
+assertions: {
+  'largest-contentful-paint': ['error', { maxNumericValue: 2000 }],
+  'cumulative-layout-shift': ['error', { maxNumericValue: 0.05 }],
+  // The lab's stand-in for INP, which needs a real user's input
+  'total-blocking-time': ['error', { maxNumericValue: 200 }],
+},
+```
+
+Nobody clicks anything in Lighthouse, so it can't measure INP. Total Blocking Time adds up how long the main thread was too busy to respond, and web.dev suggests it as the lab proxy.
+
+Local runs give an LCP of about 250 ms, a TBT of 0 and a CLS of at most 0.010. Those are lab numbers from my Mac, with the API and its databases on the same machine. They're far below the budget because there is no network in the way, so I don't read them as "users see 250 ms". The check exists to stop a disaster before the merge.
+
+## Why Faro
+
+[Grafana Faro](https://github.com/grafana/faro-web-sdk) is an open source SDK that collects vitals, errors, sessions and request timings in the browser. Its counterpart on the server is Frontend Observability in Grafana Cloud. It wasn't my first plan. The first draft of the spec had two endpoints of my own, `/api/v1/vitals` and `/api/v1/client-errors`, and Mieru measuring itself through its own tracker.
+
+| Option | What speaks for it | Why I passed |
+|---|---|---|
+| My own endpoints | No third party, and the data stays on my server | Tables, retention, error grouping, dashboards and alerts are all mine to build |
+| `web-vitals` library alone | Tiny, and Faro uses it inside | It only measures; I'd still need everything above, and it has no errors |
+| Sentry | Strong error grouping, vitals included | A second vendor, with alerts split between two places |
+| Self-hosted Grafana stack | Full control | The server has 4 GB of RAM and can't spare a Prometheus, a Loki and a Grafana |
+| **Faro + Grafana Cloud** | The server's metrics, logs and alerts are already there | See below |
+
+I rejected my own endpoints at the spec review. They were appealing for a privacy product, but the work after the endpoint is large, and none of it makes Mieru better at analytics.
+
+Faro has costs too:
+
+- **A third party sees page loads.** They belong to people who log in to the dashboard, never to visitors of the sites Mieru tracks. The tracker script doesn't load Faro at all.
+- **It weighs 41.6 KB gzipped**, on a login page that had about 9 KB of budget left.
+- **The free tier is a limit I don't control.** Today it's 50,000 sessions a month, which is plenty for me, and it can change.
+- **One more origin in the CSP.** The browser blocks the collector until `connect-src` names its host.
+
+:::note
+The SDK can also send to a collector you run yourself: Grafana Alloy has a `faro.receiver` component. That's my way out if the free tier changes, though I'd lose the ready-made Frontend Observability screens, which don't work with it.
+:::
+
+## Loading it for free
+
+The login page has a budget of 150 KB of JavaScript and used about 142. A normal `import` of Faro would have broken it.
+
+<LoadBudget />
+
+So nothing imports Faro directly. The app renders, waits until the browser is idle, and only then fetches the SDK as a separate chunk:
+
+```ts title="apps/web/src/routes/__root.tsx"
+const start = () => {
+  void startFaro(router).then(onStarted)
+}
+if ('requestIdleCallback' in window) {
+  const idle = window.requestIdleCallback(start, { timeout: 5_000 })
+  return () => {
+    window.cancelIdleCallback(idle)
+  }
+}
+// Safari has no requestIdleCallback: setTimeout(start, 2_000), left out here
+```
+
+A late start sounds fatal for metrics about the first second. It mostly isn't, because the browser keeps a buffer of performance entries. The `web-vitals` library inside Faro subscribes with `buffered: true` and gets the paints and layout shifts that happened before it loaded.
+
+Errors have no such buffer. An exception thrown before Faro starts is gone, and I chose to drop those rather than queue them. There's also a bias I can't fix this way: someone who gives up after one second never loads Faro, so the most impatient visits are missing from the data.
+
+If the chunk fails to load or the collector is down, the app carries on and the user sees nothing. An empty collector URL turns the whole thing off. It also stays off on `localhost`, unless I set `localStorage.mieru_faro` to `on`.
+
+## What never leaves the browser
+
+By default an SDK like this sends full URLs. In Mieru a URL holds the id of a customer's site, and the query string holds their filters and campaign tags. Everything Faro sends goes through one function first, its `beforeSend` hook.
+
+<ScrubPayload />
+
+```ts title="apps/web/src/lib/faro-start.ts"
+const URL_QUERY = /(https?:\/\/[^\s?#"'<>]*)\?[^\s"'<>]*/g
+const PATH_QUERY = /^(\/[^\s?#]*)\?\S*$/
+// /api/v1/sites/42/stats, /sites/42
+const SITE_ID = /(\/api\/v1)?\/sites\/\d+(?![\w-])/g
+```
+
+The function walks every string in the payload: the page, resource timings, error messages, stack frames. It doesn't keep a list of fields to clean, because the next SDK version could add a field I don't know about.
+
+The rest is configuration:
+
+```ts title="apps/web/src/lib/faro-start.ts"
+const faro = initializeFaro({
+  url: collectorUrl,
+  app: { name: 'mieru-web', version: buildVersion(), environment: window.location.hostname },
+  instrumentations: getWebInstrumentations({ captureConsole: false }),
+  sessionTracking: { persistent: false },
+  trackGeolocation: false,
+  ignoreErrors: BROWSER_NOISE,
+  beforeSend: scrub,
+})
+```
+
+No user id or email is ever set, no session outlives its tab, and console output stays where it is. Session replay and tracing are separate packages that I didn't install. The price shows up when I debug: I can see that something broke on `/sites/$siteId`, but not whose site it was.
+
+## Three bugs that tests missed
+
+Unit tests were green before a QA agent opened the build in a real Chrome with a fake collector. (Mieru is built by [Claude Code agents](/posts/mieru-claude-code-workflow), each with one job.) It found three bugs.
+
+**The ids leaked.** The first `beforeSend` removed query strings, as the spec asked. Site ids still went out in the page URL, in resource names and in stack frames. The spec had never mentioned them, so no test had either. The raw user agent was in there too.
+
+**The worst crash was never reported.** Faro started in an effect of the root component. If the very first load fails, the router renders its error screen in place of that component, so the effect never runs. Monitoring worked on every page except the one that failed to open. The error screen now starts Faro as well, then reports the error it's showing.
+
+**Monitoring reloaded the page.** Mieru reloads once when a code chunk is missing, because after a deploy an open tab may ask for files that no longer exist. Faro is a code chunk. Block it, as an ad blocker might, and the whole page reloaded for the sake of a script the user doesn't need.
+
+<ReloadBug />
+
+The first fix added a listener that stopped the event before the reload handler saw it. The test passed in jsdom, and QA found the page still reloading. Chrome ran the listeners on `window` in the order they were added, and the reload handler was there first. The second fix doesn't depend on order: while the SDK is loading, a flag is up, and the handler checks it.
+
+Code review caught two more problems that no user would have seen:
+
+- **Every deploy broke the cache.** The commit hash was compiled into the JavaScript so that Faro could report a version. That changed the hash of the entry file and of about 20 chunks that refer to it, so users would download the app again after each deploy. The version is now a `<meta>` tag in `index.html`, and two builds of the same code differ in that one file.
+- **A reload looked like an outage.** Leaving a page aborts its requests, and `fetch` reports that as a network failure. Reloading a busy dashboard would have sent a burst of `api_error` events. A `leaving` flag, set on `beforeunload` and `pagehide`, now keeps them out.
+
+## Shipping it with Terraform
+
+I could have created the Grafana app with a few clicks. A month later I wouldn't remember which ones, and nobody could review them. The Grafana side of Mieru lives in the repo, next to the code it watches:
+
+```hcl title="ops/grafana/frontend.tf"
+provider "grafana" {
+  alias = "cloud"
+}
+
+data "grafana_cloud_stack" "main" {
+  provider = grafana.cloud
+  slug     = var.stack_name
+}
+
+resource "grafana_frontend_o11y_app" "mieru" {
+  provider = grafana.cloud
+  stack_id = data.grafana_cloud_stack.main.id
+  name     = "mieru-web"
+  # https://localhost: the prod stack rehearsed on the Mac
+  allowed_origins      = ["https://${var.domain}", "https://localhost"]
+  extra_log_attributes = {}
+  # No country from the dashboard user's IP
+  settings = {
+    "geolocation.enabled" = "0"
+  }
+}
+
+# Not sensitive: every browser sees it
+output "faro_collector_url" {
+  value = grafana_frontend_o11y_app.mieru.collector_endpoint
+}
+```
+
+There are two Grafana providers here. The default one talks to my Grafana instance, where dashboards and alert rules live. The one with the `cloud` alias talks to the Grafana Cloud API, which owns the frontend app, and it needs its own token.
+
+<TerraformPipeline />
+
+A pull request runs `terraform plan`. After the merge, the apply job waits for my approval, makes a fresh plan and applies that one. For this task it printed, shortened:
+
+```text
+Plan: 2 to add, 0 to change, 0 to destroy.
+grafana_frontend_o11y_app.mieru: Creation complete after 1s
+grafana_rule_group.web: Creation complete after 1s
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Some choices in that pipeline cost something:
+
+- **Why plan twice?** The pull request's plan can be stale by the time I merge. Saving it as an artifact would also publish it: a plan file holds variable values in clear text, and the repo is public.
+- **No secrets in GitHub.** Each job gets a short-lived OIDC token from GitHub and trades it at Infisical for its values. A pull request from a fork gets no token, so it gets no plan either. The cost is that applies depend on Infisical being up.
+- **State without a lock.** Terraform's state is in Cloudflare R2. I tested the S3 backend's lock file there, and a second run walked straight past it. A GitHub Actions concurrency group lets one apply run at a time instead. That's good enough for one developer, but it wouldn't stop two people applying from their laptops.
+
+### The chicken and the egg
+
+The browser needs the collector URL, which doesn't exist until Terraform creates the app, and that happens after the merge. So T30 shipped as two pull requests. The first merged everything with an empty URL, which means "off". The apply printed a URL ending in `/collect/<key>`, and the second pull request put it into the code.
+
+The URL is a plain constant in a public repo, and that's fine. Every browser that opens the dashboard sees it anyway. The allowed origins stop other websites from sending to it from a browser. They won't stop someone with `curl`, so fake data is possible.
+
+## Alerts that stay quiet for the right reason
+
+Faro's data lands in Loki, one log line per signal, so the alert rules are log queries. This one computes the p75 of LCP over a day:
+
+```text title="LogQL, with the Terraform variables filled in"
+quantile_over_time(0.75,
+  {app_id="<id>", kind="measurement"}
+    | logfmt | lcp != "" | unwrap lcp | __error__="" [24h]
+) by (app_id)
+```
+
+My first version used a one-hour window. On a dashboard with a handful of visits, the p75 of one hour is one person, and one bad train connection would have sent me an email. The final rule looks at 24 hours and has a second query that counts the measurements. It fires only when both agree:
+
+```hcl title="ops/grafana/alerting.tf, simplified"
+expression = "$A > 2000 && $B >= 20"
+```
+
+The trade-off is speed. A regression on a quiet day waits for 20 measurements, and then 30 minutes more. JavaScript errors have a rule of their own, more than 5 in 15 minutes, which reacts much sooner.
+
+### The watchdog
+
+No visits means no data, and a quiet night isn't an incident. So the budget rules treat "no data" as OK, which leaves a hole. If I got a label wrong, or Grafana renamed one, the queries would match nothing and the rules would stay green forever.
+
+<AlertLogic />
+
+The fifth rule covers that hole. It counts all measurements over 7 days and treats "no data" as an alarm:
+
+```hcl title="ops/grafana/alerting.tf, shortened"
+"Web no Faro measurement" = {
+  expr      = "sum(count_over_time(${local.web_measurement} [7d]))"
+  window    = 7 * 24 * local.hour
+  op        = "lt"
+  threshold = 1
+  no_data   = "Alerting"
+}
+```
+
+It was built to fire from the very first apply, since no browser had sent anything yet, and to go quiet once the first real session arrives. That makes it a free end-to-end test: the SDK, the CSP, the collector, the labels and the query all have to work before it stops. The weak spot is a week when nobody logs in, which looks exactly like a breakage. I can live with that email.
+
+![The five Web alert rules in Grafana, all in the normal state](./web-alerts.webp)
+
+All five rules are green, the watchdog included. It treats "no data" as an alarm, so green means its query found measurements under the `app_id` that Terraform reports.
+
+## What's still missing
+
+Real users, mostly. The collector URL went out with the deploy of December 22, and what Grafana has so far is nearly all scripted visits to two light pages. The page I care about, the dashboard with its chart and four panels, needs a login and a few weeks of ordinary use before its p75 means anything. The budgets may move once I see it.
+
+Some gaps are deliberate:
+
+- **No source maps.** Stack traces from production point into minified code. This is the first one I expect to regret.
+- **No traces from the browser to the API.** The backend has traces, but I can't follow one click all the way through.
+- **No session replay.** Recording what customers do on screen doesn't belong in a privacy product, however useful it is for debugging.
+
+If you want to do the same, start with the `beforeSend` hook and a look at the raw payloads in DevTools. That's where I was most wrong. The code is public: [`faro-start.ts`](https://github.com/AntonBurduzha/mieru/blob/main/apps/web/src/lib/faro-start.ts), [`faro.ts`](https://github.com/AntonBurduzha/mieru/blob/main/apps/web/src/lib/faro.ts), [`ops/grafana`](https://github.com/AntonBurduzha/mieru/tree/main/ops/grafana), and the [T30 spec](https://github.com/AntonBurduzha/mieru/blob/main/docs/tasks/T30-frontend-monitoring.md) with every bug and review finding in it.

@@ -1,0 +1,63 @@
+---
+// What each side can and can't tell you
+import './figure.css';
+
+const rows: [string, boolean, boolean][] = [
+  ['Runs before the merge', true, false],
+  ['Same machine every time', true, false],
+  ['Works with no visitors', true, false],
+  ['Real devices and networks', false, true],
+  ['Real input, so real INP', false, true],
+  ['Errors that users hit', false, true],
+];
+const labX = 340;
+const fieldX = 440;
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 252"
+    role="img"
+    aria-label="Lab versus field. Only the lab runs before the merge, uses the same machine every time and works with no visitors. Only the field sees real devices and networks, real input and so real INP, and the errors that users hit."
+  >
+    <text class="fo-title" x={labX} y="18" text-anchor="middle">Lab</text>
+    <text class="fo-title" x={fieldX} y="18" text-anchor="middle">Field</text>
+    {
+      rows.map(([label, lab, field], i) => {
+        const y = 30 + i * 37;
+        return (
+          <g>
+            <line class="fo-grid" x1="0" y1={y} x2="480" y2={y} />
+            <text x="0" y={y + 24}>
+              {label}
+            </text>
+            {[
+              [labX, lab],
+              [fieldX, field],
+            ].map(([cx, ok]) => (
+              <g>
+                <rect
+                  class={ok ? 'fo-box-green' : 'fo-box'}
+                  x={Number(cx) - 24}
+                  y={y + 7}
+                  width="48"
+                  height="23"
+                  rx="11"
+                />
+                <text
+                  class={ok ? 'fo-small fo-bold' : 'fo-small fo-muted'}
+                  x={Number(cx)}
+                  y={y + 23}
+                  text-anchor="middle"
+                >
+                  {ok ? 'yes' : 'no'}
+                </text>
+              </g>
+            ))}
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>The columns are opposites, which is why Mieru runs both.</figcaption>
+</figure>

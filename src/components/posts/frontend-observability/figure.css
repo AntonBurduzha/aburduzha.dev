@@ -1,0 +1,149 @@
+.fo-figure svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 0 auto;
+  font-family: inherit;
+  overflow: visible;
+}
+
+.fo-figure text {
+  fill: var(--theme-foreground);
+  font-size: 14px;
+}
+
+.fo-figure .fo-small {
+  font-size: 12px;
+}
+
+.fo-figure .fo-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fo-figure .fo-bold {
+  font-weight: 600;
+}
+
+.fo-figure .fo-muted {
+  opacity: 0.7;
+}
+
+.fo-figure .fo-red {
+  fill: var(--theme-red);
+}
+
+.fo-figure .fo-green {
+  fill: var(--theme-green);
+}
+
+.fo-figure .fo-yellow {
+  fill: var(--theme-yellow);
+}
+
+.fo-figure .fo-cyan {
+  fill: var(--theme-cyan);
+}
+
+.fo-figure .fo-accent {
+  fill: var(--theme-accent);
+}
+
+.fo-figure .fo-strike {
+  fill: var(--theme-red);
+  text-decoration: line-through;
+}
+
+.fo-figure .fo-box {
+  fill: color-mix(in srgb, var(--theme-foreground) 6%, transparent);
+  stroke: color-mix(in srgb, var(--theme-foreground) 35%, transparent);
+  stroke-width: 1.5;
+}
+
+.fo-figure .fo-box-accent {
+  fill: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  stroke: var(--theme-accent);
+  stroke-width: 1.5;
+}
+
+.fo-figure .fo-box-red {
+  fill: color-mix(in srgb, var(--theme-red) 12%, transparent);
+  stroke: var(--theme-red);
+  stroke-width: 1.5;
+}
+
+.fo-figure .fo-box-green {
+  fill: color-mix(in srgb, var(--theme-green) 12%, transparent);
+  stroke: var(--theme-green);
+  stroke-width: 1.5;
+}
+
+.fo-figure .fo-box-dashed {
+  fill: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  stroke: var(--theme-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.fo-figure .fo-ink {
+  fill: color-mix(in srgb, var(--theme-foreground) 28%, transparent);
+}
+
+.fo-figure .fo-zone-good {
+  fill: color-mix(in srgb, var(--theme-green) 30%, transparent);
+}
+
+.fo-figure .fo-zone-mid {
+  fill: color-mix(in srgb, var(--theme-yellow) 30%, transparent);
+}
+
+.fo-figure .fo-zone-poor {
+  fill: color-mix(in srgb, var(--theme-red) 30%, transparent);
+}
+
+.fo-figure .fo-line {
+  stroke: color-mix(in srgb, var(--theme-foreground) 55%, transparent);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.fo-figure .fo-flow {
+  stroke: var(--theme-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  fill: none;
+  animation: fo-flow 0.9s linear infinite;
+}
+
+.fo-figure .fo-grid {
+  stroke: color-mix(in srgb, var(--theme-foreground) 18%, transparent);
+  stroke-width: 1;
+}
+
+.fo-figure .fo-limit {
+  stroke: var(--theme-red);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.fo-figure .fo-mark {
+  stroke: var(--theme-accent);
+  stroke-width: 3;
+}
+
+.fo-figure .fo-arrowhead {
+  fill: color-mix(in srgb, var(--theme-foreground) 55%, transparent);
+}
+
+@keyframes fo-flow {
+  to {
+    stroke-dashoffset: -9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fo-figure .fo-flow {
+    animation: none;
+  }
+}

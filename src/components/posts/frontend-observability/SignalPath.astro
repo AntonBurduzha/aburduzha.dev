@@ -1,0 +1,82 @@
+---
+// The field path (real browsers to email) beside the lab path (pull request to merge)
+import './figure.css';
+
+const top = 34;
+const step = 72;
+const h = 48;
+const field = [
+  ['real browser', 'vitals, errors, failed API calls'],
+  ['Faro Web SDK', 'loaded late, scrubs every item'],
+  ['Faro collector', 'Grafana Cloud, EU region'],
+  ['Loki', 'one log line per signal'],
+  ['5 alert rules', 'the budgets and a watchdog'],
+  ['email', 'to me'],
+];
+const lab = [
+  ['pull request', 'before the merge'],
+  ['Lighthouse CI', '5 pages × 3 runs'],
+  ['the budgets', 'LCP, CLS, TBT'],
+  ['red or green', 'fails the PR'],
+];
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 446"
+    role="img"
+    aria-label="Two paths. In the field, a real browser's vitals, errors and failed API calls go through the Faro Web SDK, which loads late and scrubs every item, to the Faro collector in Grafana Cloud's EU region, then into Loki as one log line per signal, where five alert rules read them and send email. In the lab, each pull request runs Lighthouse CI on five pages three times each against the budgets, and fails the pull request when one is broken."
+  >
+    <text class="fo-title" x="0" y="18">Field: real users</text>
+    <text class="fo-title" x="316" y="18">Lab: every PR</text>
+    {
+      field.map(([name, note], i) => {
+        const y = top + i * step;
+        return (
+          <g>
+            <rect
+              class={i === 1 ? 'fo-box-accent' : 'fo-box'}
+              x="0"
+              y={y}
+              width="284"
+              height={h}
+              rx="6"
+            />
+            <text class="fo-bold" x="14" y={y + 20}>
+              {name}
+            </text>
+            <text class="fo-small fo-muted" x="14" y={y + 38}>
+              {note}
+            </text>
+            {i < field.length - 1 && (
+              <line class="fo-flow" x1="142" y1={y + h + 2} x2="142" y2={y + step - 2} />
+            )}
+          </g>
+        );
+      })
+    }
+    {
+      lab.map(([name, note], i) => {
+        const y = top + i * step;
+        return (
+          <g>
+            <rect class="fo-box" x="316" y={y} width="164" height={h} rx="6" />
+            <text class="fo-bold" x="330" y={y + 20}>
+              {name}
+            </text>
+            <text class="fo-small fo-muted" x="330" y={y + 38}>
+              {note}
+            </text>
+            {i < lab.length - 1 && (
+              <line class="fo-flow" x1="398" y1={y + h + 2} x2="398" y2={y + step - 2} />
+            )}
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Two paths, one set of budgets. The lab stops a bad change before the merge; the field
+    reports what real browsers saw after it.
+  </figcaption>
+</figure>

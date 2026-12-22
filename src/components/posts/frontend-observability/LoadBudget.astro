@@ -1,0 +1,66 @@
+---
+// First-load JS against its budget, and where Faro would have put it
+import './figure.css';
+
+const FARO = 41.6;
+const s = 1.78; // px per KB
+const pages = [
+  { name: '/login', js: 141.8, budget: 150 },
+  { name: '/sites/$siteId', js: 203.6, budget: 250 },
+];
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 206"
+    role="img"
+    aria-label="First-load JavaScript, gzipped. The login page has 141.8 KB of a 150 KB budget, and with Faro's 41.6 KB it would be about 183 KB, over budget. The dashboard has 203.6 of 250 KB, and would be about 245 KB, just under. Faro loads later, so neither page carries it."
+  >
+    {
+      pages.map((p, i) => {
+        const y = 28 + i * 92;
+        const limit = p.budget * s;
+        return (
+          <g>
+            <text class="fo-bold" x="0" y={y - 10}>
+              {p.name}
+            </text>
+            <text class="fo-small" x="480" y={y - 10} text-anchor="end">
+              {`${p.js} of ${p.budget} KB`}
+            </text>
+            <rect
+              class="fo-cyan"
+              x="0"
+              y={y}
+              width={p.js * s}
+              height="30"
+              opacity="0.75"
+            />
+            <rect class="fo-box-dashed" x={p.js * s} y={y} width={FARO * s} height="30" />
+            <text
+              class="fo-small"
+              x={(p.js + FARO / 2) * s + 6}
+              y={y + 19}
+              text-anchor="middle"
+            >
+              +41.6
+            </text>
+            <line class="fo-limit" x1={limit} y1={y - 5} x2={limit} y2={y + 38} />
+            <text
+              class="fo-small"
+              x={limit > 400 ? limit + 4 : limit}
+              y={y + 52}
+              text-anchor={limit > 400 ? 'end' : 'middle'}
+            >
+              {`budget ${p.budget}`}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    First-load JS, gzipped. The dashed block is Faro if it were a normal import: the login
+    page would land at about 183 KB. It loads after the page instead.
+  </figcaption>
+</figure>

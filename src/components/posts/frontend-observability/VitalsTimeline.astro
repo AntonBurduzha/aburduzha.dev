@@ -1,0 +1,78 @@
+---
+// A page load as a filmstrip, each vital under the frame it describes
+import './figure.css';
+
+const w = 104;
+const gap = 21.3;
+const x = (i: number) => i * (w + gap);
+const frames = [
+  ['TTFB', 'first byte', 'arrives'],
+  ['FCP', 'first text or', 'image paints'],
+  ['LCP', 'biggest block', 'is painted'],
+  ['INP', 'click to next', 'painted frame'],
+];
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 222"
+    role="img"
+    aria-label="A page load as four frames. TTFB: the page is still blank when the first byte arrives. FCP: the first text or image paints. LCP: the biggest block, here a chart, is painted. INP: the time from a click to the next painted frame. CLS runs under the last three frames and measures how much the layout jumps."
+  >
+    {
+      frames.map(([name, a, b], i) => (
+        <g>
+          <text class="fo-title fo-accent" x={x(i) + w / 2} y="16" text-anchor="middle">
+            {name}
+          </text>
+          <rect class="fo-box" x={x(i)} y="28" width={w} height="78" rx="5" />
+          {i < 3 && (
+            <line class="fo-flow" x1={x(i) + w + 3} y1="67" x2={x(i + 1) - 3} y2="67" />
+          )}
+          {i > 0 && (
+            <rect class="fo-ink" x={x(i) + 9} y="37" width="44" height="7" rx="2" />
+          )}
+          {i > 1 && (
+            <g>
+              <rect
+                class={i === 2 ? 'fo-box-accent' : 'fo-box'}
+                x={x(i) + 9}
+                y="51"
+                width={w - 18}
+                height="46"
+                rx="3"
+              />
+              <polyline
+                class="fo-line"
+                points={`${x(i) + 15},88 ${x(i) + 32},72 ${x(i) + 48},79 ${x(i) + 66},60 ${x(i) + 88},66`}
+              />
+            </g>
+          )}
+          <text class="fo-small" x={x(i) + w / 2} y="124" text-anchor="middle">
+            {a}
+          </text>
+          <text class="fo-small" x={x(i) + w / 2} y="140" text-anchor="middle">
+            {b}
+          </text>
+        </g>
+      ))
+    }
+    <rect class="fo-box-accent" x={x(3) + 70} y="34" width="26" height="12" rx="3"></rect>
+    <path class="fo-accent" d={`M${x(3) + 84},41 l0,15 l4,-4 l3,6 l3,-1.5 l-3,-6 l5,0 z`}
+    ></path>
+
+    <rect class="fo-box-accent" x={x(1)} y="162" width={480 - x(1)} height="30" rx="6"
+    ></rect>
+    <text x={(x(1) + 480) / 2} y="182" text-anchor="middle">
+      <tspan class="fo-bold">CLS</tspan>
+      <tspan class="fo-small">how much the layout jumps</tspan>
+    </text>
+    <text class="fo-small fo-muted" x="0" y="216">navigation starts</text>
+    <text class="fo-small fo-muted" x="480" y="216" text-anchor="end">page is hidden</text
+    >
+  </svg>
+  <figcaption>
+    The first three are moments in the load. INP and CLS cover the whole visit, so their
+    final values exist only when the page goes away.
+  </figcaption>
+</figure>

@@ -1,0 +1,80 @@
+---
+// A blocked Faro chunk: the first fix that passed in jsdom, and the one that held in Chrome
+import './figure.css';
+
+type Step = [string, string, string?];
+const cols: { title: string; x: number; steps: Step[] }[] = [
+  {
+    title: 'First fix: a listener',
+    x: 0,
+    steps: [
+      ['Faro chunk fails', 'blocked or offline'],
+      ['vite:preloadError', 'dispatched on window'],
+      ['root listener, first', 'added first, so runs first'],
+      ['page reloads', "Faro's guard never ran", 'fo-box-red'],
+    ],
+  },
+  {
+    title: 'Second fix: a flag',
+    x: 250,
+    steps: [
+      ['Faro chunk fails', 'flag is already true'],
+      ['vite:preloadError', 'dispatched on window'],
+      ['root listener, first', 'asks isLoadingFaro()'],
+      ['page stays', 'the catch drops Faro', 'fo-box-green'],
+    ],
+  },
+];
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 300"
+    role="img"
+    aria-label="Two sequences after Faro's chunk fails to load and Vite dispatches vite:preloadError on window. With the first fix, a listener of Faro's own, the root route's listener was added first, runs first in Chrome and reloads the page. With the second fix, the root listener asks isLoadingFaro, leaves the event alone, and the page stays."
+  >
+    {
+      cols.map((c) => (
+        <g>
+          <text class="fo-title" x={c.x} y="18">
+            {c.title}
+          </text>
+          {c.steps.map(([name, note, cls], i) => {
+            const y = 32 + i * 70;
+            return (
+              <g>
+                <rect
+                  class={cls ?? 'fo-box'}
+                  x={c.x}
+                  y={y}
+                  width="230"
+                  height="48"
+                  rx="6"
+                />
+                <text class="fo-bold" x={c.x + 14} y={y + 20}>
+                  {name}
+                </text>
+                <text class="fo-small fo-muted" x={c.x + 14} y={y + 38}>
+                  {note}
+                </text>
+                {i < 3 && (
+                  <line
+                    class="fo-flow"
+                    x1={c.x + 115}
+                    y1={y + 50}
+                    x2={c.x + 115}
+                    y2={y + 68}
+                  />
+                )}
+              </g>
+            );
+          })}
+        </g>
+      ))
+    }
+  </svg>
+  <figcaption>
+    The unit test for the first fix passed, because jsdom orders these listeners
+    differently from Chrome.
+  </figcaption>
+</figure>

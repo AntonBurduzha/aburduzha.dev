@@ -1,0 +1,54 @@
+---
+// Four situations through the LCP rule and the watchdog (illustrative values)
+import './figure.css';
+
+const rows = [
+  ['Quiet day', 'no data', '0', 'silent', 'no visits, no news', 'fo-box'],
+  ['One slow visit', '6100 ms', '1', 'silent', 'too few to judge', 'fo-box'],
+  ['Real regression', '2400 ms', '140', 'email', 'from the LCP rule', 'fo-box-red'],
+  ['Wrong label', 'no data', '0', 'email', 'from the watchdog', 'fo-box-red'],
+];
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 254"
+    role="img"
+    aria-label="Four situations. On a quiet day there is no data and zero samples, and the rules stay silent. One slow visit of 6100 milliseconds is one sample, so they stay silent. A real regression with a p75 of 2400 milliseconds on 140 samples sends an email from the LCP rule. A wrong label also gives no data and zero samples, like the quiet day, but the watchdog sends an email."
+  >
+    <text class="fo-small fo-muted" x="0" y="16">situation</text>
+    <text class="fo-small fo-muted" x="150" y="16">A: p75</text>
+    <text class="fo-small fo-muted" x="232" y="16">B: count</text>
+    <text class="fo-small fo-muted" x="318" y="16">what I get</text>
+    {
+      rows.map(([name, a, b, out, why, cls], i) => {
+        const y = 26 + i * 57;
+        return (
+          <g>
+            <line class="fo-grid" x1="0" y1={y} x2="480" y2={y} />
+            <text class="fo-bold" x="0" y={y + 33}>
+              {name}
+            </text>
+            <text x="150" y={y + 33}>
+              {a}
+            </text>
+            <text x="232" y={y + 33}>
+              {b}
+            </text>
+            <rect class={cls} x="308" y={y + 6} width="172" height="45" rx="6" />
+            <text class="fo-bold" x="318" y={y + 25}>
+              {out}
+            </text>
+            <text class="fo-small fo-muted" x="318" y={y + 42}>
+              {why}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <figcaption>
+    Example values. The first and last rows look the same to the LCP rule, and only the
+    watchdog tells them apart, once the empty stretch covers its whole 7-day window.
+  </figcaption>
+</figure>

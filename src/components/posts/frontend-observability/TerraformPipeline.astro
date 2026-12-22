@@ -1,0 +1,104 @@
+---
+// ops/grafana from a pull request to a changed Grafana stack
+import './figure.css';
+
+const top = 6;
+const step = 72;
+const h = 48;
+const steps = [
+  ['pull request', 'touches ops/grafana/'],
+  ['plan job', 'Plan: 2 to add, 0 to change'],
+  ['merge to main', 'the plan was reviewed'],
+  ['approval', 'I click, or nothing runs'],
+  ['apply job', 'plans again, applies that'],
+];
+const mid = (i: number) => top + i * step + h / 2;
+const outY = top + 5 * step + 8;
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 430"
+    role="img"
+    aria-label="A pull request that touches ops/grafana runs a plan job. After the merge to main, an approval step waits for me, then the apply job plans again and applies that plan. Both jobs read their values from Infisical over OIDC, each with its own identity, and GitHub stores no secret. The apply writes the state to Cloudflare R2 and changes Grafana Cloud: the app and the alert rules."
+  >
+    <defs>
+      <marker
+        id="fo-arrow-tf"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto"
+      >
+        <path class="fo-arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+      </marker>
+    </defs>
+    {
+      steps.map(([name, note], i) => {
+        const y = top + i * step;
+        return (
+          <g>
+            <rect
+              class={i === 3 ? 'fo-box-accent' : 'fo-box'}
+              x="0"
+              y={y}
+              width="230"
+              height={h}
+              rx="6"
+            />
+            <text class="fo-bold" x="14" y={y + 20}>
+              {name}
+            </text>
+            <text class="fo-small fo-muted" x="14" y={y + 38}>
+              {note}
+            </text>
+            {i < steps.length - 1 && (
+              <line class="fo-flow" x1="115" y1={y + h + 2} x2="115" y2={y + step - 2} />
+            )}
+          </g>
+        );
+      })
+    }
+    <rect class="fo-box" x="300" y={top + step} width="180" height={step * 3 + h} rx="6"
+    ></rect>
+    <text class="fo-bold" x="390" y={mid(2) + 4} text-anchor="middle">Infisical</text>
+    <text class="fo-small fo-muted" x="390" y={mid(2) + 26} text-anchor="middle"
+      >one identity per job</text
+    >
+    <text class="fo-small fo-muted" x="390" y={mid(2) + 44} text-anchor="middle"
+      >no secret in GitHub</text
+    >
+    {
+      [1, 4].map((i) => (
+        <g>
+          <line
+            class="fo-line"
+            x1="298"
+            y1={mid(i)}
+            x2="234"
+            y2={mid(i)}
+            marker-end="url(#fo-arrow-tf)"
+          />
+          <text class="fo-small" x="266" y={mid(i) - 8} text-anchor="middle">
+            OIDC
+          </text>
+        </g>
+      ))
+    }
+    <path class="fo-flow" d={`M60,${outY - 30 + 2} V${outY - 2}`}></path>
+    <path class="fo-flow" d={`M170,${outY - 30 + 2} V${outY - 14} H365 V${outY - 2}`}
+    ></path>
+    <rect class="fo-box" x="0" y={outY} width="230" height={h} rx="6"></rect>
+    <text class="fo-bold" x="14" y={outY + 20}>Cloudflare R2</text>
+    <text class="fo-small fo-muted" x="14" y={outY + 38}>the state, with no lock</text>
+    <rect class="fo-box-green" x="250" y={outY} width="230" height={h} rx="6"></rect>
+    <text class="fo-bold" x="264" y={outY + 20}>Grafana Cloud</text>
+    <text class="fo-small fo-muted" x="264" y={outY + 38}>the app, the alert rules</text>
+  </svg>
+  <figcaption>
+    The path every change to the Grafana side takes. The plan line is the real one from
+    this task.
+  </figcaption>
+</figure>

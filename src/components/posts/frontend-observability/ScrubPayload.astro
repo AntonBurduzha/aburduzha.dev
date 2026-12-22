@@ -1,0 +1,51 @@
+---
+// What Faro collects and what beforeSend lets out
+import './figure.css';
+
+const vx = 148;
+---
+
+<figure class="fo-figure">
+  <svg
+    viewBox="0 0 480 330"
+    role="img"
+    aria-label="Before beforeSend, the item holds the page URL /sites/5 with a utm_source query, the resource URL /api/v1/sites/5/stats/aggregate with a period query, the raw user agent and the parsed browser name. After it, the page URL is /sites/$siteId, the resource is /api/v1/sites/{site_id}/stats/aggregate, the user agent is gone, and the browser name stays."
+  >
+    <text class="fo-title" x="0" y="16">What the SDK collected</text>
+    <rect class="fo-box" x="0" y="26" width="480" height="112" rx="6"></rect>
+    <text class="fo-small fo-muted" x="12" y="50">page.url</text>
+    <text class="fo-small" x={vx} y="50"
+      >/sites/<tspan class="fo-strike">5?utm_source=lab</tspan></text
+    >
+    <text class="fo-small fo-muted" x="12" y="74">resource</text>
+    <text class="fo-small" x={vx} y="74"
+      >/api/v1/sites/<tspan class="fo-strike">5</tspan>/stats/aggregate<tspan
+        class="fo-strike">?period=7d</tspan
+      ></text
+    >
+    <text class="fo-small fo-muted" x="12" y="98">browser.userAgent</text>
+    <text class="fo-small fo-strike" x={vx} y="98">Mozilla/5.0 (Macintosh; …</text>
+    <text class="fo-small fo-muted" x="12" y="122">browser.name</text>
+    <text class="fo-small" x={vx} y="122">Chrome</text>
+
+    <line class="fo-flow" x1="240" y1="140" x2="240" y2="154"></line>
+    <line class="fo-flow" x1="240" y1="190" x2="240" y2="230"></line>
+    <rect class="fo-box-accent" x="125" y="156" width="230" height="32" rx="6"></rect>
+    <text class="fo-bold" x="240" y="177" text-anchor="middle">beforeSend: scrub</text>
+
+    <text class="fo-title" x="0" y="222">What leaves the browser</text>
+    <rect class="fo-box-green" x="0" y="232" width="480" height="88" rx="6"></rect>
+    <text class="fo-small fo-muted" x="12" y="256">page.url</text>
+    <text class="fo-small" x={vx} y="256">{'/sites/$siteId'}</text>
+    <text class="fo-small fo-muted" x="12" y="280">resource</text>
+    <text class="fo-small" x={vx} y="280"
+      >{'/api/v1/sites/{site_id}/stats/aggregate'}</text
+    >
+    <text class="fo-small fo-muted" x="12" y="304">browser.name</text>
+    <text class="fo-small" x={vx} y="304">Chrome</text>
+  </svg>
+  <figcaption>
+    Hosts are left out of the URLs. The site id is a customer's site, and the query holds
+    their filters and campaign tags.
+  </figcaption>
+</figure>
