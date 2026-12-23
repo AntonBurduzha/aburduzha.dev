@@ -18,6 +18,7 @@ import { remarkAdmonitions } from './src/plugins/remark-admonitions'; /* Add adm
 import remarkUnknownDirectives from './src/plugins/remark-unknown-directives'; /* Custom plugin to handle unknown admonitions */
 import remarkGemoji from './src/plugins/remark-gemoji'; /* for shortcode emoji support */
 import rehypePixelated from './src/plugins/rehype-pixelated'; /* Custom plugin to handle pixelated images */
+import rehypeTableScroll from './src/plugins/rehype-table-scroll'; /* Scrolls wide tables on narrow screens */
 
 // https://astro.build/config
 export default defineConfig({
@@ -46,6 +47,7 @@ export default defineConfig({
       ],
       rehypeUnwrapImages,
       rehypePixelated,
+      rehypeTableScroll,
     ],
   },
   build: {

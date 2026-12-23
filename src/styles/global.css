@@ -573,6 +573,20 @@ article img {
     @apply uppercase text-left;
   }
 
+  /* Wrapper from rehype-table-scroll: a table too wide for the column scrolls instead of the page */
+  .table-scroll {
+    @apply my-6.5 overflow-x-auto;
+
+    & > table {
+      @apply my-0 w-full;
+    }
+
+    & th,
+    & td {
+      min-width: 7.5rem;
+    }
+  }
+
   fieldset {
     @apply inline-block border-2 border-accent/80 p-2.5 rounded-xl;
   }
