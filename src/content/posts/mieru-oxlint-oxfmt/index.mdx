@@ -1,0 +1,101 @@
+---
+title: 'ESLint and Prettier Out, Oxlint and Oxfmt In: Mieru Lint Is 11× Faster'
+description: 'Moving the Mieru dashboard from ESLint and Prettier to oxlint and oxfmt: the same rules, type-aware, with the TanStack plugins, and the before/after benchmarks.'
+published: 2026-12-23
+draft: false
+tags: ['frontend', 'tooling', 'oxc', 'react']
+---
+
+import OxcHero from '~/components/posts/oxc-migration/OxcHero.astro';
+import StatTiles from '~/components/posts/oxc-migration/StatTiles.astro';
+import SpeedBars from '~/components/posts/oxc-migration/SpeedBars.astro';
+
+Mieru's dashboard is a React app with about a hundred source files: Vite, TanStack Router and Query, Tailwind. Until task T36 it was linted by ESLint with typescript-eslint's `strictTypeChecked` and formatted by Prettier with the Tailwind plugin. Now it uses [oxlint](https://oxc.rs/docs/guide/usage/linter) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) from [OXC](https://oxc.rs), the Rust JavaScript toolchain made by [VoidZero](https://voidzero.dev).
+
+<OxcHero />
+
+The goal was simple: keep every rule, make lint fast, and check formatting in CI. Before this task, nothing in CI checked formatting at all.
+
+## The numbers
+
+<StatTiles />
+
+<SpeedBars />
+
+Measured on an Apple M1 (8 cores), median of 5 runs after a warm-up. "Before" is a clone of `main`, "after" is the final tree.
+
+|                             | ESLint + Prettier       | oxlint + oxfmt            | Change          |
+| --------------------------- | ----------------------- | ------------------------- | --------------- |
+| Lint                        | 7.43 s                  | 0.67 s (type-aware)       | **11× faster**  |
+| Format check                | 1.14 s                  | 0.34 s                    | **3.4× faster** |
+| Format write                | 1.30 s                  | 0.33 s                    | **3.9× faster** |
+| Format hook, one file       | 0.19 s                  | 0.07 s                    | **2.7× faster** |
+| `pnpm lint` (with Steiger)  | 8.15 s, no format check | 1.88 s, with format check | **4.3× faster** |
+| `pnpm build`                | 3.87 s                  | 3.99–4.33 s               | same (noise)    |
+| Gzipped bundles             | 142.0 / 203.6 / 9.8 KB  | 142.0 / 203.6 / 9.8 KB    | identical       |
+| Lint/format devDependencies | 10                      | 5                         | −5              |
+| Packages in the lockfile    | 1046                    | 882                       | −164            |
+| `node_modules`              | 595 MB                  | 647 MB                    | +52 MB          |
+
+The one number that went the wrong way is `node_modules`. The new tools ship native binaries: oxlint-tsgolint is 21 MB, oxlint 13 MB, oxfmt 7 MB.
+
+The hook row matters more than it looks. Claude Code formats every file it writes through a hook, so that 0.12 s saving happens on every edit.
+
+## How the switch went
+
+**Formatter first.** `oxfmt --migrate=prettier` produced the config. I added `semi: true` on purpose, since the app switched to semicolons along the way. Tailwind class sorting is built in, so there's no plugin to keep in step:
+
+```json title=".oxfmtrc.json"
+{
+  "semi": true,
+  "singleQuote": true,
+  "printWidth": 100,
+  "sortTailwindcss": {
+    "stylesheet": "./src/app/styles.css",
+    "functions": ["cn", "cva"]
+  }
+}
+```
+
+The reformat touched 148 files and went into its own commit. That commit's hash is in `.git-blame-ignore-revs`, so `git blame` skips it.
+
+**Then the linter.** `npx @oxlint/migrate --type-aware` turned `eslint.config.js` into a 447-line `.oxlintrc.jsonc`, which I then reviewed by hand. Type-aware rules (`no-floating-promises`, `only-throw-error` with its allow list and the rest of `strictTypeChecked`) run through `oxlint-tsgolint`, which is built on TypeScript 7's Go port. react-hooks and jsx-a11y are native. The TanStack Query and Router plugins load as JS plugins, unchanged ESLint packages:
+
+```jsonc title=".oxlintrc.jsonc"
+{
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error",
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "jsPlugins": ["@tanstack/eslint-plugin-query", "@tanstack/eslint-plugin-router"],
+    },
+  ],
+}
+```
+
+The flags live in `options`, so the script stays short:
+
+```json title="package.json"
+"lint": "oxlint && oxfmt --check && steiger ./src"
+```
+
+oxlint honours `eslint-disable` comments. All seven in the app were still needed and worked as they were. oxlint found nothing new, and no source file changed beyond the reformat.
+
+## What didn't carry over
+
+- `no-restricted-syntax` is ESLint core only. Its one job here was banning `dangerouslySetInnerHTML`, and `react/no-danger` at `error` now does that.
+- `@tanstack/query/no-void-query-fn` needs type information, and JS plugins don't get any. It's off.
+- The React Compiler rules `config` and `gating` check compiler options the app doesn't set, so they could never fire. They also took 0.7 s of a 1.4 s lint. I dropped them.
+- `eslint` is still in the lockfile as a peer dependency of the TanStack plugins, but `package.json` doesn't list it anymore.
+
+To make sure nothing gets lost silently after an upgrade, two small probe scripts run by hand after each oxlint or oxfmt bump. One writes a `.tsx` file with one violation per kept rule and fails if oxlint doesn't name every one. The other checks that classes still get sorted in `className` and `cn()`.
+
+## Was it worth it
+
+Yes. Lint went from "start it and switch tabs" to under a second, and Steiger is now the slowest step in `pnpm lint`. Formatting is checked in CI for the first time. The toolchain went from ten packages to five. The costs are 52 MB of binaries and JS plugins that are still alpha.
+
+Biome was the other option I considered. It has no type-aware rules and no TanStack plugins, so it couldn't keep the rule set.

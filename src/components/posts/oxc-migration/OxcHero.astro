@@ -1,0 +1,55 @@
+---
+// ESLint + Prettier out, the OXC toolchain in. Wordmarks use currentColor, so they follow the theme.
+import './figure.css';
+import eslint from './logos/eslint.svg?raw';
+import prettier from './logos/prettier.svg?raw';
+import oxc from './logos/oxc.svg?raw';
+import voidzero from './logos/voidzero.svg?raw';
+---
+
+<figure class="ox-figure ox-hero">
+  <div class="ox-hero-row">
+    <div class="ox-side ox-before">
+      <span class="ox-tag">before</span>
+      <div class="ox-logos">
+        <span
+          class="ox-logo ox-eslint"
+          set:html={eslint}
+          aria-label="ESLint"
+          role="img"
+        />
+        <span class="ox-plus">+</span>
+        <span class="ox-logo ox-prettier" role="img" aria-label="Prettier">
+          <span class="ox-prettier-icon" set:html={prettier} />
+          <span class="ox-word">Prettier</span>
+        </span>
+      </div>
+      <span class="ox-sub">JavaScript · 10 packages</span>
+    </div>
+
+    <div class="ox-arrow" aria-hidden="true">→</div>
+
+    <div class="ox-side ox-after">
+      <span class="ox-tag">after</span>
+      <a
+        class="ox-logo ox-oxc"
+        href="https://oxc.rs"
+        set:html={oxc}
+        aria-label="OXC, the JavaScript Oxidation Compiler"
+      />
+      <span class="ox-sub">oxlint + oxfmt · Rust · 5 packages</span>
+    </div>
+  </div>
+
+  <a class="ox-by" href="https://voidzero.dev">
+    <span>built by</span>
+    <span
+      class="ox-logo ox-voidzero"
+      set:html={voidzero}
+      aria-label="VoidZero"
+      role="img"
+    />
+    <span>· the team behind Vite, Vitest and Rolldown</span>
+  </a>
+  <figcaption>OXC logo © the OXC project, CC BY-NC-SA 4.0.</figcaption>
+</figure>

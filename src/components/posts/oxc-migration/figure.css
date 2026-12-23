@@ -1,0 +1,224 @@
+.ox-figure {
+  margin: 2rem 0;
+}
+
+.ox-figure svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 0 auto;
+  font-family: inherit;
+  overflow: visible;
+}
+
+.ox-figure svg text {
+  fill: var(--theme-foreground);
+  font-size: 14px;
+}
+
+.ox-figure .ox-small {
+  font-size: 12px;
+}
+
+.ox-figure .ox-muted {
+  opacity: 0.65;
+}
+
+.ox-figure .ox-speed {
+  fill: var(--theme-green);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.ox-figure .ox-before-bar {
+  fill: color-mix(in srgb, var(--theme-foreground) 28%, transparent);
+}
+
+.ox-figure .ox-after-bar {
+  fill: var(--theme-cyan);
+}
+
+/* Hero */
+.ox-hero {
+  padding: 1.25rem 1rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--theme-foreground) 20%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--theme-foreground) 4%, transparent);
+  color: var(--theme-foreground);
+}
+
+.ox-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ox-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ox-before .ox-logos {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+.ox-tag {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.6;
+}
+
+.ox-sub {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.ox-logos {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 44px;
+}
+
+.ox-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--theme-foreground);
+}
+
+.ox-logo svg {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+.ox-eslint {
+  height: 34px;
+}
+
+.ox-prettier-icon {
+  display: block;
+  height: 30px;
+}
+
+.ox-word {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.ox-plus {
+  font-size: 1.2rem;
+  opacity: 0.7;
+}
+
+.ox-arrow {
+  font-size: 1.8rem;
+  color: var(--theme-accent);
+}
+
+.ox-hero a.ox-oxc {
+  height: 40px;
+  color: var(--theme-foreground);
+  text-decoration: none;
+}
+
+.ox-hero a.ox-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  color: var(--theme-foreground);
+  opacity: 0.8;
+  text-decoration: none;
+}
+
+.ox-hero a.ox-by:hover {
+  opacity: 1;
+}
+
+.ox-voidzero {
+  height: 12px;
+}
+
+.ox-hero figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.65rem;
+  opacity: 0.5;
+  text-align: center;
+}
+
+/* Tiles */
+.ox-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+}
+
+.ox-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--theme-foreground) 18%, transparent);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-foreground) 4%, transparent);
+}
+
+.ox-tile-good {
+  border-left-color: var(--theme-green);
+}
+
+.ox-tile-cost {
+  border-left-color: var(--theme-yellow);
+}
+
+.ox-tile-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ox-tile-good .ox-tile-value {
+  color: var(--theme-green);
+}
+
+.ox-tile-cost .ox-tile-value {
+  color: var(--theme-yellow);
+}
+
+.ox-tile-label {
+  line-height: 1.3;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.ox-tile-note {
+  line-height: 1.35;
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+@media (max-width: 560px) {
+  .ox-hero-row {
+    flex-direction: column;
+  }
+
+  .ox-arrow {
+    transform: rotate(90deg);
+    line-height: 1;
+  }
+}

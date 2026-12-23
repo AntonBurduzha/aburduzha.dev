@@ -1,0 +1,33 @@
+---
+// Headline numbers of the switch
+import './figure.css';
+
+const tiles = [
+  {
+    value: '11×',
+    label: 'faster lint',
+    note: '7.43 s → 0.67 s, type-aware',
+    tone: 'good',
+  },
+  { value: '3.9×', label: 'faster format', note: '1.30 s → 0.33 s', tone: 'good' },
+  { value: '−164', label: 'lockfile packages', note: '1046 → 882', tone: 'good' },
+  {
+    value: '+52 MB',
+    label: 'node_modules',
+    note: 'native binaries, the one cost',
+    tone: 'cost',
+  },
+];
+---
+
+<div class="ox-tiles">
+  {
+    tiles.map((t) => (
+      <div class={`ox-tile ox-tile-${t.tone}`}>
+        <span class="ox-tile-value">{t.value}</span>
+        <span class="ox-tile-label">{t.label}</span>
+        <span class="ox-tile-note">{t.note}</span>
+      </div>
+    ))
+  }
+</div>
