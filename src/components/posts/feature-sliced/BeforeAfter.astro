@@ -1,0 +1,131 @@
+---
+// Where each group of files in the old folders went in T34
+import './figure.css';
+
+type Layer = 'app' | 'pages' | 'features' | 'entities' | 'shared';
+
+const groups: { folder: string; rows: [string, string, Layer][] }[] = [
+  { folder: 'routes/', rows: [['every route file', 'app/routes', 'app']] },
+  {
+    folder: 'components/',
+    rows: [
+      ['AppShell, AccountMenu, AuthLayout…', 'app/layout', 'app'],
+      ['ThemeToggle (+ lib/useTheme)', 'features/theme', 'features'],
+      ['ui/*, FormField, NotFound', 'shared/ui', 'shared'],
+    ],
+  },
+  {
+    folder: 'features/auth/',
+    rows: [
+      ['LoginForm, redirect', 'pages/login', 'pages'],
+      ['RegisterForm', 'pages/register', 'pages'],
+      ['VerifyEmail', 'pages/verify-email', 'pages'],
+      ['meQuery, UnverifiedBanner', 'entities/session', 'entities'],
+      ['useLogout', 'features/logout', 'features'],
+      ['formErrors', 'shared/lib', 'shared'],
+    ],
+  },
+  {
+    folder: 'features/dashboard/',
+    rows: [['everything, tests too', 'pages/site', 'pages']],
+  },
+  {
+    folder: 'features/sites/',
+    rows: [
+      ['InstallCheck', 'pages/site', 'pages'],
+      ['SitesList', 'pages/sites', 'pages'],
+      ['AddSiteForm', 'pages/new-site', 'pages'],
+      ['sitesQuery, Site', 'entities/site', 'entities'],
+    ],
+  },
+  {
+    folder: 'lib/ + api/',
+    rows: [
+      ['cn, format, faro, queryClient…', 'shared/lib', 'shared'],
+      ['client, errors, schema.d.ts', 'shared/api', 'shared'],
+    ],
+  },
+];
+
+const boxClass: Record<Layer, string> = {
+  app: 'fs-box',
+  pages: 'fs-box-accent',
+  features: 'fs-box-green',
+  entities: 'fs-box-dashed',
+  shared: 'fs-box-faint',
+};
+
+const rowH = 30;
+const headH = 26;
+const groupGap = 10;
+const arrowX = 330;
+const targetX = 362;
+const targetW = 168;
+
+let y = 40;
+const laid = groups.map((group) => {
+  const headY = y;
+  y += headH;
+  const rows = group.rows.map(([files, target, layer]) => {
+    const row = { files, target, layer, y };
+    y += rowH;
+    return row;
+  });
+  y += groupGap;
+  return { folder: group.folder, headY, rows };
+});
+const height = y + 4;
+---
+
+<figure class="fs-figure">
+  <svg
+    viewBox={`0 0 540 ${height}`}
+    role="img"
+    aria-label="Where the old folders went. routes went to app/routes. From components: AppShell, AccountMenu, AuthLayout and ErrorState to app/layout; ThemeToggle with lib/useTheme to features/theme; the shadcn ui files, FormField and NotFound to shared/ui. From features/auth: LoginForm and redirect to pages/login, RegisterForm to pages/register, VerifyEmail to pages/verify-email, meQuery and UnverifiedBanner to entities/session, useLogout to features/logout, formErrors to shared/lib. All of features/dashboard, tests too, to pages/site. From features/sites: InstallCheck to pages/site, SitesList to pages/sites, AddSiteForm to pages/new-site, sitesQuery and the Site type to entities/site. lib went to shared/lib and api to shared/api."
+  >
+    <text class="fs-title" x="0" y="18">Before (main, 564b6e3)</text>
+    <text class="fs-title" x={targetX} y="18">After (T34)</text>
+    {
+      laid.map((group) => (
+        <g>
+          <text class="fs-mono fs-bold" x="0" y={group.headY + 17}>
+            {group.folder}
+          </text>
+          {group.rows.map((row) => (
+            <g>
+              <text class="fs-small" x="14" y={row.y + 19}>
+                {row.files}
+              </text>
+              <line
+                class="fs-line"
+                x1={arrowX - 10}
+                y1={row.y + 15}
+                x2={arrowX + 18}
+                y2={row.y + 15}
+              />
+              <polygon
+                class="fs-arrowhead"
+                points={`${arrowX + 18},${row.y + 11} ${arrowX + 26},${row.y + 15} ${arrowX + 18},${row.y + 19}`}
+              />
+              <rect
+                class={boxClass[row.layer]}
+                x={targetX}
+                y={row.y + 3}
+                width={targetW}
+                height={rowH - 6}
+                rx="4"
+              />
+              <text class="fs-mono" x={targetX + 9} y={row.y + 20}>
+                {row.target}
+              </text>
+            </g>
+          ))}
+        </g>
+      ))
+    }
+  </svg>
+  <figcaption>
+    Six old folders, five layers. <code>features/auth</code> alone split six ways, because
+    it held three pages, the session, an action and a form helper.
+  </figcaption>
+</figure>

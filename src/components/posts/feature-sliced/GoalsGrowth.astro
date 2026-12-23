@@ -1,0 +1,131 @@
+---
+// The Goals feature over three stages: which slices exist and what changed in each
+import './figure.css';
+
+type State = 'new' | 'moved' | 'same';
+type Slice = { name: string; state: State; files: string[] };
+
+const stages: { title: string; note: string; slices: Slice[] }[] = [
+  {
+    title: '1. One page',
+    note: 'one user',
+    slices: [
+      { name: 'pages/site', state: 'new', files: ['api/goals.ts', 'ui/GoalsPanel.tsx'] },
+      { name: 'entities/site', state: 'same', files: ['siteQuery'] },
+    ],
+  },
+  {
+    title: '2. Goals page',
+    note: 'a second page',
+    slices: [
+      { name: 'pages/site', state: 'same', files: ['ui/GoalsPanel.tsx'] },
+      {
+        name: 'pages/goals',
+        state: 'new',
+        files: ['ui/GoalForm.tsx', 'api/useCreateGoal.ts'],
+      },
+      {
+        name: 'features/delete-goal',
+        state: 'new',
+        files: ['ui/DeleteGoalButton.tsx', 'api/useDeleteGoal.ts'],
+      },
+      { name: 'entities/goal', state: 'moved', files: ['api/goals.ts'] },
+    ],
+  },
+  {
+    title: '3. Public dashboard',
+    note: 'two pages, same panels',
+    slices: [
+      { name: 'pages/site', state: 'same', files: ['ui/SitePage.tsx'] },
+      { name: 'pages/share', state: 'new', files: ['ui/SharedPage.tsx'] },
+      {
+        name: 'widgets/stats-panels',
+        state: 'moved',
+        files: ['ui/GoalsPanel.tsx', 'ui/BreakdownPanel.tsx', 'ui/StatCards.tsx'],
+      },
+      { name: 'features/delete-goal', state: 'same', files: [] },
+      { name: 'entities/goal', state: 'same', files: [] },
+    ],
+  },
+];
+
+const colW = 180;
+const colGap = 10;
+const lineH = 17;
+const boxClass: Record<State, string> = {
+  new: 'fs-box-accent',
+  moved: 'fs-box-green',
+  same: 'fs-box-faint',
+};
+
+const laid = stages.map((stage, i) => {
+  const x = i * (colW + colGap);
+  let y = 58;
+  const slices = stage.slices.map((slice) => {
+    const h = 28 + slice.files.length * lineH;
+    const s = { ...slice, y, h };
+    y += h + 8;
+    return s;
+  });
+  return { ...stage, x, slices, bottom: y };
+});
+const height = Math.max(...laid.map((s) => s.bottom)) + 30;
+---
+
+<figure class="fs-figure">
+  <svg
+    viewBox={`0 0 ${3 * colW + 2 * colGap} ${height}`}
+    role="img"
+    aria-label="The Goals feature in three stages. Stage 1, dashboard only: everything is new inside pages/site, api/goals.ts and ui/GoalsPanel.tsx, next to the existing entities/site. Stage 2, a goals page: pages/site keeps GoalsPanel; a new pages/goals slice holds GoalForm and useCreateGoal; a new features/delete-goal slice holds DeleteGoalButton and useDeleteGoal; goals.ts moves down to a new entities/goal. Stage 3, a public dashboard: a new pages/share slice holds SharedPage; GoalsPanel, BreakdownPanel and StatCards move into a new widgets/stats-panels slice used by both pages; features/delete-goal and entities/goal stay as they are."
+  >
+    {
+      laid.map((stage) => (
+        <g>
+          <text class="fs-title" x={stage.x} y="18">
+            {stage.title}
+          </text>
+          <text class="fs-small fs-muted" x={stage.x} y="38">
+            {stage.note}
+          </text>
+          {stage.slices.map((slice) => (
+            <g>
+              <rect
+                class={boxClass[slice.state]}
+                x={stage.x}
+                y={slice.y}
+                width={colW}
+                height={slice.h}
+                rx="5"
+              />
+              <text class="fs-mono fs-bold" x={stage.x + 8} y={slice.y + 19}>
+                {slice.name}
+              </text>
+              {slice.files.map((file, j) => (
+                <text
+                  class="fs-file fs-muted"
+                  x={stage.x + 12}
+                  y={slice.y + 38 + j * lineH}
+                >
+                  {file}
+                </text>
+              ))}
+            </g>
+          ))}
+        </g>
+      ))
+    }
+    <rect class="fs-box-accent" x="0" y={height - 18} width="14" height="12" rx="2"
+    ></rect>
+    <text class="fs-small" x="20" y={height - 8}>new</text>
+    <rect class="fs-box-green" x="64" y={height - 18} width="14" height="12" rx="2"
+    ></rect>
+    <text class="fs-small" x="84" y={height - 8}>moved down</text>
+    <rect class="fs-box-faint" x="176" y={height - 18} width="14" height="12" rx="2"
+    ></rect>
+    <text class="fs-small" x="196" y={height - 8}>unchanged</text>
+  </svg>
+  <figcaption>
+    Goals start as two files in one page. Each new consumer moves a piece one layer down,
+    and only that piece.
+  </figcaption>
+</figure>

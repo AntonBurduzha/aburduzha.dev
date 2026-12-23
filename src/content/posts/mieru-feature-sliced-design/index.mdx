@@ -1,0 +1,529 @@
+---
+title: 'Where Does This File Go? Moving the Mieru Dashboard to Feature-Sliced Design'
+description: 'How the Mieru dashboard moved to Feature-Sliced Design 2.1, pages first: the layers, the import rule, Steiger in lint, moving 99 files without losing a test, why it scales, and one feature built from a single page to three.'
+published: 2026-12-23
+draft: false
+tags: ['frontend', 'architecture', 'react', 'feature-sliced design']
+---
+
+import LayerStack from '~/components/posts/feature-sliced/LayerStack.astro';
+import BeforeAfter from '~/components/posts/feature-sliced/BeforeAfter.astro';
+import PromotionPath from '~/components/posts/feature-sliced/PromotionPath.astro';
+import GoalsGrowth from '~/components/posts/feature-sliced/GoalsGrowth.astro';
+
+Mieru is my side project, a privacy-first web analytics tool. Its dashboard is a React app: Vite, TanStack Router and Query, shadcn components, about a hundred source files and 29 test files. It's small, but it has a login, a sign-up, an email check, a list of sites, an onboarding flow and one heavy page with a chart, filters and breakdown panels.
+
+Until today the code lived in folders most React apps start with: `components/`, `features/`, `lib/`, `routes/`, `api/`. They worked. But they never answered one question I kept running into: where does this file go?
+
+This post is about task T34, which moved the app to [Feature-Sliced Design](https://feature-sliced.design/) 2.1. It covers the layout, the linter that now enforces it, the move of 99 files without losing a test, why I think it scales, and a feature that isn't built yet, followed from one page to three.
+
+## The folders that stopped helping
+
+Here is roughly what `src/` looked like on `main` before the move:
+
+```text
+src/
+  api/          client, errors, schema.d.ts
+  components/   AppShell, AccountMenu, ThemeToggle, FormField, NotFound, ui/*
+  features/
+    auth/       LoginForm, RegisterForm, VerifyEmail, useLogout, meQuery, formErrors…
+    dashboard/  19 files: the chart, the panels, the filters, the date picker…
+    sites/      SitesList, AddSiteForm, InstallCheck, sitesQuery
+  lib/          cn, format, faro, queryClient, useTheme…
+  routes/       TanStack Router's file routes
+```
+
+Every folder name made sense when it was created. Two months and about twenty tasks later, three things were off.
+
+`features/dashboard` wasn't a feature. It was a whole page. Nineteen files, used by exactly one route, `/sites/$siteId`. Calling it a feature suggested that other screens could reach into it, and nothing said they shouldn't.
+
+`features/auth` mixed different kinds of code. It held three pages (login, register, verify email), the current session (`meQuery`, the "verify your email" banner), one user action (log out) and a form-error helper that every form used. Each of those has a different set of users. Putting them in one folder made `auth` look like one thing.
+
+`components/` and `lib/` were grab bags. The app shell sat next to the theme toggle and the shadcn primitives. `useTheme` lived in `lib/` while its button lived in `components/`. When I added a hook, I picked a folder by feel.
+
+There was an import rule, written in `conventions.md`: "A feature imports from `api/`, `components/` and `lib/`, and from another feature only through that feature's `index.ts`." It was a good rule, and nothing checked it. A reviewer had to notice. In Mieru the reviewer is often an agent working from a spec, and agents miss rules that exist only in prose about as often as people do.
+
+## Feature-Sliced Design in five minutes
+
+FSD is a convention for laying out frontend code: three levels of folders and one import rule.
+
+**Layers** are the top-level folders. There are seven in the spec. From top to bottom: `app`, `processes` (deprecated), `pages`, `widgets`, `features`, `entities`, `shared`. Each layer has a meaning:
+
+- `app`: what makes the app run. Entry point, router, providers, global styles, layouts.
+- `pages`: whole screens, one slice per page.
+- `widgets`: big self-contained blocks of UI that more than one page uses.
+- `features`: user actions that bring business value, like "log out" or "add to cart".
+- `entities`: the business objects the app works with: a user, a site, an order.
+- `shared`: code with no business meaning. The API client, UI kit, formatters.
+
+**Slices** split a layer by business domain: `pages/login`, `entities/site`, `features/logout`. `app` and `shared` have no slices. They are split straight into segments.
+
+**Segments** split a slice by technical purpose: `ui`, `api`, `model`, `lib`, `config`. The docs ask for names that describe a purpose, so `components/` and `hooks/` are out.
+
+**The rule:** a file in a slice can import only from slices on layers strictly below it. Never up, and never sideways to another slice on the same layer. `app` and `shared` are the exceptions: their segments import each other freely.
+
+Each slice also has a **public API**: an `index.ts` that re-exports what the outside may use. Everything else in the slice is private.
+
+Mieru uses five of the seven layers:
+
+<LayerStack />
+
+There are no `widgets` yet, for a reason I'll get to, and no `processes`, which the spec itself deprecates.
+
+## Pages first
+
+FSD 2.1 changed the advice that many older FSD articles give. Those tended to split everything into features and entities from the start. Version 2.1 says to start with pages, "and possibly even stopping there". Code stays in the page that uses it. It moves down a layer only when a second consumer shows up.
+
+This turned out to be the most useful idea in the whole migration. It gave me a test I could apply file by file:
+
+- **One page uses it?** It stays in that page.
+- **A second page, or `app`, needs it?** It moves down. A business object goes to `entities`, a user action to `features`, and code with no business meaning to `shared`.
+
+Steiger, the FSD linter, enforces the first half. Its `insignificant-slice` rule fires when an entity or feature has only one user, and suggests merging it back into that page. So the layout can't drift into the 2.0 habit of making a feature out of every button.
+
+The second half is what keeps `entities` and `features` small. In Mieru they hold eleven files between them, `index.ts` files included. The pages hold 43, and `pages/site` alone holds 23. Most code is used in one place, and pages first keeps it there.
+
+It's also why there is no `widgets` layer. A widget is a big block of UI that several pages share. Mieru has one dashboard page, and its panels appear nowhere else. The day a second page shows the same panels, the layer appears. That day is part of the example at the end.
+
+## Before and after
+
+T34 moved every file with `git mv`, so git saw renames instead of deletions. Here is where each group ended up:
+
+<BeforeAfter />
+
+The route files became thin. TanStack Router wants route files under one folder with its own naming (`__root.tsx`, `_app.tsx`, `$siteId`). They now live in `app/routes/`, and a route file holds only the route's options and renders one component from a page:
+
+```tsx title="apps/web/src/app/routes/_app/settings.tsx"
+import { createFileRoute } from '@tanstack/react-router';
+
+import { SettingsPage } from '@/pages/settings';
+
+export const Route = createFileRoute('/_app/settings')({
+  component: SettingsPage,
+});
+```
+
+The dashboard's route is longer, because its loader starts the stats queries before the page renders. Still, everything it needs comes from one public API:
+
+```tsx title="apps/web/src/app/routes/_app/sites/$siteId/index.tsx"
+import { siteQuery } from '@/entities/site';
+import {
+  aggregateQuery,
+  breakdownQuery,
+  dashboardSearch,
+  PANELS,
+  realtimeQuery,
+  SEARCH_DEFAULTS,
+  SitePage,
+  statsParams,
+  timeseriesQuery,
+  verifyQuery,
+} from '@/pages/site';
+```
+
+Pages can't import routes, which raised one small problem. The page component needs the route's typed params and loader data, but a page importing from `app` is an upward import. TanStack Router has an answer for exactly this: `getRouteApi` reads a route's types by its ID, without importing the route file.
+
+```tsx title="apps/web/src/pages/site/ui/SitePage.tsx"
+// The route file imports this one; getRouteApi reads the route's types without importing it
+const route = getRouteApi('/_app/sites/$siteId/');
+
+export function SitePage() {
+  const { siteId } = route.useParams();
+  const { data: site } = useSuspenseQuery(siteQuery(siteId));
+  const { installed } = route.useLoaderData();
+  // …
+}
+```
+
+Every slice got segment folders. I first planned to keep small slices flat (`features/logout/useLogout.ts`). Then I found out that Steiger's `no-segmentless-slices` rule fires on flat slices, and that a slice without segments has its cross-slice imports left unchecked. A layout that turns off its own checks isn't worth the shorter paths. So `features/logout` is `features/logout/api/useLogout.ts` plus an `index.ts`, two files for one hook.
+
+The shell went to `app/layout`. `AppShell`, `AccountMenu`, `AuthLayout`, `ErrorState` and the toaster wrap pages. Pages don't import them, so they live in `app`, which can import everything.
+
+## How each file found its layer
+
+I didn't decide the layout by taste. Before moving anything, the spec listed who imported what on `main`, and the list decided:
+
+<PromotionPath />
+
+`InstallCheck` looks like a "sites feature": you add a site, and it tells you when the tracking script starts sending events. But only one route ever renders it, the dashboard of a site that has no events yet. So it lives in `pages/site/ui/`, next to the dashboard it replaces.
+
+`sitesQuery`, the list of the user's sites, has three users: the site switcher on the dashboard, the sites page, and the home route in `app`, which sends you straight to your site when you have only one. It is also plainly a business object. So it's an entity:
+
+```ts title="apps/web/src/entities/site/api/queries.ts"
+import { queryOptions } from '@tanstack/react-query';
+
+import { api, type components, data } from '@/shared/api';
+
+export type Site = components['schemas']['SiteOut'];
+
+export const sitesQuery = queryOptions({
+  queryKey: ['sites'],
+  queryFn: ({ signal }) => data(api.GET('/api/v1/sites', { signal })),
+  staleTime: 60_000,
+});
+```
+
+```ts title="apps/web/src/entities/site/index.ts"
+export { type Site, siteQuery, sitesQuery } from './api/queries';
+```
+
+`useLogout` is used by the account menu in `app` and by the settings page. It is something the user does, not a thing the app knows about, so it's a feature. `meQuery`, the current user, has four users and is the session itself, so it went to `entities/session` along with the "verify your email" banner.
+
+One case went the other way. `siteVisitorsQuery`, which loads each site's visitor count for the sites list, sets the same `staleTime: 30_000` as the dashboard's stats queries. In the old layout it could have imported a shared constant from the dashboard's folder. Now that folder is `pages/site`, and one page can't import another. I could have moved one number to `shared/lib`. I didn't. Two pages that happen to cache for 30 seconds aren't one concept, and a constant shared between them would couple two screens that change for different reasons. A small duplicate is the right price for keeping pages independent.
+
+## Making the rule a check
+
+The layout matters only if it's enforced. [Steiger](https://github.com/feature-sliced/steiger) with the FSD plugin now runs inside `pnpm lint`, so CI fails on a wrong import. The config is short:
+
+```ts title="apps/web/steiger.config.ts"
+import fsd from '@feature-sliced/steiger-plugin';
+import { defineConfig } from 'steiger';
+
+export default defineConfig([
+  ...fsd.configs.recommended,
+  // Vitest helpers, outside the layers
+  { ignores: ['./src/test/**'] },
+  {
+    // A few tests mount the whole app through app/router, from whatever layer they test
+    files: ['./src/**/*.test.{ts,tsx}'],
+    rules: { 'fsd/forbidden-imports': 'off' },
+  },
+]);
+```
+
+The one exception is for tests. Three tests mount the whole router to check navigation, and the router lives in `app`. A test sitting in `pages/site` that imports `app/router` is an upward import by the letter of the rule, and harmless in practice, since tests don't ship.
+
+To check that the check works, I planted bad imports in a copy of the app and ran Steiger. A page importing another page:
+
+```text
+┌ src/pages/settings/ui/planted.ts:1:28
+✘ Forbidden cross-import from slice "sites".
+│
+└ fsd/forbidden-imports
+```
+
+An entity importing a feature, which is a layer above it:
+
+```text
+┌ src/entities/site/api/planted.ts:1:28
+✘ Forbidden import from higher layer "features".
+│
+└ fsd/forbidden-imports
+```
+
+And a page reaching past a feature's `index.ts` into its internals:
+
+```text
+┌ src/pages/sites/api/planted.ts:1:28
+✘ Forbidden sidestep of public API when importing from "@/features/logout/api/useLogout".
+│
+└ fsd/no-public-api-sidestep
+```
+
+Each one exits with code 1, so the rule from `conventions.md` now fails the build.
+
+Two Steiger rules made me change the plan along the way. `no-segmentless-slices` is the one that forced the segment folders. `public-api` fired on `shared/api`, so that segment got an `index.ts`. `shared/ui` and `shared/lib` don't have one, and that's on purpose. The FSD docs themselves warn that one barrel over a whole UI kit hurts tree-shaking and slows bundlers down. shadcn also writes its own import paths (`@/shared/ui/button`). So those segments are imported file by file, and Steiger accepts that without any rule turned off.
+
+Steiger and its plugin are both pre-1.0 (0.11.0 and 0.9.0), so they're pinned to exact versions. A minor release of a pre-1.0 linter is allowed to change what it reports, and I want to see that change in its own pull request.
+
+### Dead code had to go first
+
+Moving code you don't need is a waste of a move. Before the move, [knip](https://knip.dev/) listed what nothing used: one whole file (`card.tsx`, a shadcn component no screen rendered) and about twenty exports. Some of them were constants that only their own file read. Others were barrel re-exports nobody imported: `useLogin`, `useRegister`, `withFilter`, `siteVisitorsQuery` and more. Each one lost its `export`, and the code went too when nothing used it. knip runs clean now, with exceptions for the shadcn files and the generated API schema.
+
+In FSD every name in a slice's `index.ts` is something the rest of the app may depend on, so each export that goes away leaves the inside of the slice freer to change.
+
+## Moving 99 files without losing a test
+
+The move was a refactor with zero changes in behaviour, so the proof was mostly in what didn't change.
+
+Mieru has a script, `diff-check.sh`, that compares a branch against `main`. It flags files outside the task's spec and every test or assertion that disappeared. Until T34 it read `git diff --no-renames`, so a moved test file looked like a deleted test plus a new file, and the integrity check would have flagged every test the move touched. The first slice of the task taught it to follow renames (`git diff -M`) and to compare a moved file's old and new versions. Only then did the move start. Every move went through `git mv`, because git pairs a rename only when the new path is tracked.
+
+The review found a hole in that first version. A test renamed to a name its runner skips, such as `auth.spec.ts` to `auth.disabled.ts`, passed as a plain rename. That's worse than a deleted test: diff-check reports a deletion, but a test that no longer runs looks like nothing at all. Renames now compare the runner's file name patterns, and the script's own test suite grew to 12 checks.
+
+The spec wrote down the baseline on `main`: 244 Vitest tests listed, 10 Playwright journeys, 26 tracker tests. After the move: 246 listed (two new tests for a helper the cleanup created), 10 and 26, all green.
+
+The size budgets didn't move either. Mieru's web app has gzipped size budgets per route. `/login` sits at 142.0 KB of its 150 KB and `/sites/$siteId` at 203.6 KB of its 250 KB, within 0.2 KB of where they were before the move. CSS dropped from 10.2 to 9.8 KB, because the unused `card.tsx` took its Tailwind classes with it. The new paths didn't change what Vite bundles: route-based code splitting already cut the app along page lines, and now the folders follow the same lines.
+
+Without the lockfiles, `apps/web` and the tracker ended up 129 lines shorter, even with twelve new `index.ts` files. Most of that came from the cleanup that came with the move: the form, dashboard and test helpers written once instead of copied.
+
+The task ran through the spec-and-subagents workflow I wrote about in [How I Build Mieru with Claude Code Agents](/posts/mieru-claude-code-workflow), in four slices: diff-check first, then the move, then the shared helpers, then the shared test helpers. The order mattered: the move had to be checked by the improved script.
+
+## What I got out of it
+
+The first gain is one answer to "where does it go?" A new hook used by one page goes in that page's `model` or `api` segment. A query two pages need goes in an entity. I no longer decide by feel, and neither does an agent. A spec can now say "put it in `pages/site/ui`" and a reviewer can check it at a glance.
+
+A machine checks the imports. The old rule depended on someone noticing. Now a wrong import fails `pnpm lint` locally and in CI, with a message that names the rule, and review time goes to what the code does.
+
+Changes stay in one place. Because code lives where it's used, most changes touch one slice. Adding a filter to the dashboard touches `pages/site`. A new field on the login form touches `pages/login`. The diff tells you the blast radius before you read a line of it.
+
+Deleting code is easy. If a page goes away, its folder goes away, and Steiger and TypeScript tell you if anything else depended on it. Nothing else can, except through the slice's `index.ts`, and knip flags exports nobody uses. In the old layout, deleting the onboarding flow would have meant hunting through `features/sites`, `components/` and `lib/`.
+
+Refactors behind a public API are safe. `pages/site` exports ten names. Everything else in it, the chart, the panels, the filter bar, the date picker, can be renamed, split or rewritten without touching a single file outside the slice. T34's helper cleanup did exactly that: `BreakdownList` split out of `BreakdownPanel` and changed nothing outside the page.
+
+The folders match the bundle. Each page is a lazy route chunk with its own size budget. When a page's code lives in one folder, a budget overrun points to one folder. Code that moves down to `entities` or `shared` is shared between chunks, so moving something down is also a bundling decision, and now you can see it in the path.
+
+Newcomers and agents can find their way. FSD is documented on a public site, so someone who has seen it in another project knows where Mieru's login form is without asking. An agent learns the layout from one paragraph of decision 88, and the linter catches what it misreads. The decision puts it this way: "a known, documented layout tells a reader, or an agent, where a file goes and what it may import."
+
+## How it scales
+
+Mieru's dashboard is small. Here is why I expect this layout to hold as it grows.
+
+More features means more slices. In the old layout a new feature either went into an existing folder, which then grew, or got a new folder whose relation to the others nobody had defined. In FSD a new screen is a new page slice, with the same internal shape as every other: `ui`, `api`, `model`, `lib`, `index.ts`. Ten pages or forty, each one stays about as complex as its own screen.
+
+The number of layers stays fixed, so the tree gets wider and never deeper. There are five, maybe six layers now, and there will be at most seven. That's what makes the import rule cheap to remember and to check. Compare that with feature folders nested inside feature folders, where the depth grows with the product.
+
+Coupling only goes downward, and only through public APIs. Two pages can't depend on each other, and neither can two features, so slices on one layer can't form cycles. When two teams own two pages, they can't break each other except through code they both import from below, and that code lives in an obvious, reviewable place.
+
+Pages first keeps the lower layers lean. The usual way shared code rots is that everything ends up "shared" because someone might reuse it. Here, something moves down only when a second user really exists, and Steiger's `insignificant-slice` pushes back when an entity or feature has only one. `entities` holds what several screens need, nothing more.
+
+New layers appear when the product asks for them. `widgets` isn't in Mieru today, and that's fine. It shows up the day two pages share a big block of UI, and it slots in between `pages` and `features` without moving anything else. The spec already defines it, so adding it is not an architecture debate.
+
+Cross-entity links have a defined shape. Entities on one layer can't import each other, but business objects do refer to each other. FSD's answer is the `@x` notation: `entities/goal/@x/site.ts` is a public API that `entities/goal` exposes only to `entities/site`. Each link is a visible file in review, and the docs ask you to keep them few. Mieru doesn't need one yet.
+
+For a very large app, the FSD docs suggest splitting it into several FSD roots in a monorepo, each with its own layers. That's far beyond Mieru, but it's good to know the approach has a documented next step.
+
+There are limits too. FSD doesn't tell you how to split a page that grows too big on its own. `pages/site` already has 23 files, and a page with sixty would need its own internal order, which the layers don't give you. The line between a feature and an entity is sometimes a judgment call: is "the current user" an entity, or is "being logged in" a feature? And the tooling is young, which brings me to the costs. First, the example.
+
+## Example: goals, from one page to three
+
+Goals are next on Mieru's post-MVP list. The product story is short: "I mark an event name or a page path as a goal and see conversions and conversion rate." Nothing below is built yet. The endpoints and the code are a sketch of how the feature would grow, written in the style of the real code. The routes are real reservations, though: `docs/frontend.md` already reserves `/sites/$siteId/goals` and `/share/$slug`.
+
+The feature grows in three stages. In the second and third, a piece moves one layer down when it gains a second user, and nothing else moves.
+
+<GoalsGrowth />
+
+### Stage 1: a panel on the dashboard
+
+The first version shows goals the site owner has set up, as one more panel on the dashboard. Only the dashboard uses goals, so everything goes into `pages/site`:
+
+```text
+pages/site/
+  api/
+    queries.ts       existing stats queries
+    goals.ts         new: goalsQuery, goalConversionsQuery
+  ui/
+    Dashboard.tsx    renders <GoalsPanel /> under the breakdowns
+    GoalsPanel.tsx   new
+  index.ts           unchanged
+```
+
+```ts title="apps/web/src/pages/site/api/goals.ts"
+import { queryOptions } from '@tanstack/react-query';
+
+import { api, type components, data } from '@/shared/api';
+
+import { type StatsParams } from '../model/search';
+
+type Goal = components['schemas']['GoalOut'];
+
+export function goalsQuery(siteId: number) {
+  return queryOptions({
+    queryKey: ['sites', siteId, 'goals'],
+    queryFn: ({ signal }) =>
+      data(
+        api.GET('/api/v1/sites/{site_id}/goals', {
+          params: { path: { site_id: siteId } },
+          signal,
+        }),
+      ),
+    staleTime: 60_000,
+  });
+}
+
+export function goalConversionsQuery(siteId: number, params: StatsParams) {
+  return queryOptions({
+    queryKey: ['sites', siteId, 'goals', 'conversions', params],
+    queryFn: ({ signal }) =>
+      data(
+        api.GET('/api/v1/sites/{site_id}/stats/goals', {
+          params: { path: { site_id: siteId }, query: params },
+          signal,
+        }),
+      ),
+  });
+}
+```
+
+At this stage there's no `entities/goal`, no `features/goals` and no change to `index.ts`. `GoalsPanel` uses relative imports inside the slice, `Dashboard.tsx` renders it, and the rest of the app has no idea goals exist. If the experiment fails, deleting two files and one line removes it.
+
+If I had created `entities/goal` here anyway, Steiger would flag it: an entity with one user is an `insignificant-slice`. In Mieru the linter enforces pages first.
+
+### Stage 2: a page to manage goals
+
+Now the owner needs a page to create and delete goals, at `/sites/$siteId/goals`. That's a new page slice, `pages/goals`. The first thing it needs is the list of goals, and that list lives in `pages/site`.
+
+The tempting shortcut is an import from the dashboard:
+
+```ts title="apps/web/src/pages/goals/ui/GoalsPage.tsx"
+import { goalsQuery } from '@/pages/site'; // ✘
+```
+
+Steiger stops it the same way it stopped the planted import earlier:
+
+```text
+┌ src/pages/goals/ui/GoalsPage.tsx:3:28
+✘ Forbidden cross-import from slice "site".
+│
+└ fsd/forbidden-imports
+```
+
+The error forces the real decision. A goal now has two users, and it's a business object, so it becomes an entity. `goals.ts` moves down with `git mv`, its type gets exported, and both pages import from the new public API:
+
+```text
+entities/goal/
+  api/goals.ts     moved from pages/site/api/goals.ts
+  index.ts         export { type Goal, goalsQuery } from './api/goals';
+```
+
+`goalConversionsQuery` doesn't move. It's a stats query with the dashboard's filter parameters, and only the dashboard asks for conversions. It stays in `pages/site/api/`, next to the other stats queries, even though it shares a topic with the code that moved.
+
+Next, the actions. Creating a goal happens only on the goals page, through a form. So the form and its mutation stay in `pages/goals`, the same way `AddSiteForm` and `useCreateSite` live in `pages/new-site` today.
+
+Deleting is different. Say the dashboard's goals panel gets a small menu on each row with "Delete goal", so you can remove a goal you no longer care about without leaving the dashboard. Now two pages perform the same user action. That's what the `features` layer is for:
+
+```text
+features/delete-goal/
+  api/useDeleteGoal.ts
+  ui/DeleteGoalButton.tsx
+  index.ts
+```
+
+```ts title="apps/web/src/features/delete-goal/api/useDeleteGoal.ts"
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+
+import { goalsQuery } from '@/entities/goal';
+import { api } from '@/shared/api';
+import { formMessage } from '@/shared/lib/formErrors';
+
+export function useDeleteGoal(siteId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (goalId: number) =>
+      api.DELETE('/api/v1/sites/{site_id}/goals/{goal_id}', {
+        params: { path: { site_id: siteId, goal_id: goalId } },
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: goalsQuery(siteId).queryKey }),
+    onError: (error) => {
+      toast.error(`Couldn't delete the goal. ${formMessage(error)}`);
+    },
+  });
+}
+```
+
+It imports down from `entities/goal` and `shared`, which is allowed. It knows nothing about either page. Each page renders `<DeleteGoalButton siteId={…} goal={…} />` wherever it wants, and the invalidation refreshes both pages' lists. It has the same shape as `features/logout`, which the account menu and the settings page both use today.
+
+After stage 2, the dependency graph for goals looks like this:
+
+```text
+app/routes/_app/sites/$siteId/goals.tsx  →  pages/goals
+pages/site   →  features/delete-goal, entities/goal
+pages/goals  →  features/delete-goal, entities/goal
+features/delete-goal  →  entities/goal, shared
+entities/goal  →  shared
+```
+
+Each arrow points down. Neither page knows the other exists.
+
+### Stage 3: the public dashboard
+
+The last stage is shared links: "A secret link shows a read-only dashboard without login." That's a new page, `pages/share`, behind `/share/$slug`. It shows the same stat cards, chart, breakdown panels and goals panel as the owner's dashboard, without the account menu or the delete buttons.
+
+This is where the `widgets` layer finally earns its place. Today `StatCards`, `BreakdownPanel` and `VisitorsChart` are private to `pages/site`. The share page can't import them, and copying them would be the worst outcome. They are big, self-contained blocks, and now two pages show them. In FSD that's a widget. The view's search schema moves with them, because both routes validate the same `?period=7d&country=DE` parameters:
+
+```text
+widgets/stats-panels/
+  api/queries.ts         aggregate, timeseries, breakdown, goal conversions
+  model/panels.ts        PANELS, moved from pages/site
+  model/search.ts        the view in the URL: dashboardSearch, withFilter
+  ui/StatCards.tsx
+  ui/VisitorsChart.tsx
+  ui/BreakdownPanel.tsx
+  ui/GoalsPanel.tsx
+  index.ts
+```
+
+The move forces one design change, which I think improves the code. Right now the dashboard's components read the URL themselves:
+
+```tsx title="apps/web/src/pages/site/ui/Dashboard.tsx"
+const route = getRouteApi('/_app/sites/$siteId/');
+
+export function Dashboard({ site }: { site: Site }) {
+  const search = route.useSearch();
+  // …
+}
+```
+
+A widget used by two routes can't be tied to either route's ID. So the widget takes what it needs as props: the site, the current view, a callback for when a filter is clicked, and a slot for row actions. Each page keeps the routing and passes data in:
+
+```tsx title="apps/web/src/pages/site/ui/Dashboard.tsx"
+import { DeleteGoalButton } from '@/features/delete-goal';
+import { StatsPanels, withFilter } from '@/widgets/stats-panels';
+
+export function Dashboard({ site }: { site: Site }) {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  return (
+    <StatsPanels
+      site={site}
+      view={search}
+      onFilter={(property, value) =>
+        navigate({ search: (prev) => withFilter(prev, property, value) })
+      }
+      goalActions={(goal) => <DeleteGoalButton siteId={site.id} goal={goal} />}
+    />
+  );
+}
+```
+
+```tsx title="apps/web/src/pages/share/ui/SharedPage.tsx"
+import { StatsPanels, withFilter } from '@/widgets/stats-panels';
+
+export function SharedPage() {
+  const { site } = route.useLoaderData();
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  return (
+    <StatsPanels
+      site={site}
+      view={search}
+      onFilter={(property, value) =>
+        navigate({ search: (prev) => withFilter(prev, property, value) })
+      }
+    />
+  );
+}
+```
+
+The shared page passes no `goalActions`, so its goals panel has no delete buttons, and the widget needs no read-only flag. It doesn't import `features/delete-goal` at all: the owner's page plugs it in. That keeps the widget usable on a page where the user has no rights, and it keeps the public bundle free of mutation code.
+
+Look at what each stage touched:
+
+- Stage 1 added no slices and moved nothing. Outside the goals code, only `pages/site/ui/Dashboard.tsx` changed.
+- Stage 2 added `pages/goals`, `features/delete-goal` and `entities/goal`, and moved `goals.ts` down. Outside the goals code, one route file was added.
+- Stage 3 added `pages/share` and `widgets/stats-panels`, and moved the panels down. Outside the goals code, `Dashboard.tsx` changed and one route file was added.
+
+No stage needed a reorganization of the whole app. Each one moved the pieces that had just gained a second user, and only those. The linter pointed at each decision before it could be made wrong. And at every stage, someone new to the code could find goals by reading folder names.
+
+## What it costs
+
+Decision 88 in Mieru's docs lists the costs, and they're real.
+
+The first is deeper paths. `features/logout/api/useLogout.ts` for one hook is a lot of path. Editors' fuzzy search makes it cheap to open, but it's still more to read in a diff.
+
+Then there's a public API file per slice: twelve `index.ts` files today. Each one has to be kept in step with what the slice really exports, and knip is the thing that keeps them honest.
+
+The linter is young. Steiger 0.11 and its plugin 0.9 are pinned exactly. If they stall, the layout survives, but the checks would need replacing, probably with ESLint import-boundary rules.
+
+Some choices stay judgment calls. FSD tells you a slice can't import its neighbour. It doesn't tell you if "log out" is a feature or part of the session entity. I went with what the docs suggest (actions are features, business objects are entities), and wrote the choice down where an agent will read it.
+
+And some duplication is deliberate. `siteVisitorsQuery` repeats a 30-second `staleTime` because pages are independent. You have to be fine with that, or you'll end up with a `shared/lib/constants.ts` that couples everything to everything.
+
+What I'd do differently: start the app this way. The move itself was easy once the import list existed, and most of the work in T34 was the cleanup around it. But the old layout never cost much as long as one person held it in their head. It started costing the day agents began writing code from specs, and a rule that lived only in prose kept slipping. With FSD, the layout is checked and has a name. Anyone who knows the name, a person or an agent, knows the layout.
+
+## Wrapping up
+
+The dashboard now has five layers, eleven slices, and one rule that a linter enforces. Most code lives in the page that uses it. A second user moves a piece one layer down, and only that piece. The move took 99 renames, kept every test, stayed inside the size budgets, and left the code 129 lines shorter.
+
+Goals will be the first real test. If the plan above holds, the feature will start as two files in `pages/site`, and grow into an entity, a feature and a widget only as fast as the product asks.

@@ -1,0 +1,114 @@
+---
+// The five layers Mieru uses, top to bottom, with the real slices in each
+import './figure.css';
+
+const layers = [
+  {
+    name: 'app',
+    note: 'segments',
+    items: ['routes', 'layout', 'main.tsx', 'router.tsx'],
+    accent: false,
+  },
+  {
+    name: 'pages',
+    note: 'slices',
+    items: ['login', 'register', 'verify-email', 'sites', 'new-site', 'settings', 'site'],
+    accent: true,
+  },
+  { name: 'features', note: 'slices', items: ['logout', 'theme'], accent: false },
+  { name: 'entities', note: 'slices', items: ['session', 'site'], accent: false },
+  { name: 'shared', note: 'segments', items: ['api', 'lib', 'ui'], accent: false },
+];
+
+const top = 34;
+const gap = 18;
+const width = 500;
+const labelW = 104;
+const chipH = 26;
+const chipGap = 6;
+
+function chipWidth(label: string) {
+  return label.length * 7.4 + 18;
+}
+
+// Lay the chips out in rows inside each box, wrapping at the box's right edge
+let y = top;
+const rows = layers.map((layer) => {
+  let x = labelW + 10;
+  let line = 0;
+  const chips = layer.items.map((item) => {
+    const w = chipWidth(item);
+    if (x + w > width - 10) {
+      x = labelW + 10;
+      line += 1;
+    }
+    const chip = { item, x, line, w };
+    x += w + chipGap;
+    return chip;
+  });
+  const h = 26 + (line + 1) * chipH + line * chipGap;
+  const row = { ...layer, y, h, chips };
+  y += h + gap;
+  return row;
+});
+const bottom = y - gap;
+---
+
+<figure class="fs-figure">
+  <svg
+    viewBox={`0 0 560 ${bottom + 36}`}
+    role="img"
+    aria-label="Mieru's five layers, top to bottom. app holds the segments routes, layout, main.tsx and router.tsx. pages holds seven slices: login, register, verify-email, sites, new-site, settings and site. features holds logout and theme. entities holds session and site. shared holds the segments api, lib and ui. An arrow on the right says imports only go down: a slice imports from layers strictly below it, and never from another slice on its own layer."
+  >
+    <text class="fs-title" x="0" y="18">src/</text>
+    {
+      rows.map((row) => (
+        <g>
+          <rect
+            class={row.accent ? 'fs-box-accent' : 'fs-box'}
+            x="0"
+            y={row.y}
+            width={width}
+            height={row.h}
+            rx="6"
+          />
+          <text class="fs-bold" x="14" y={row.y + 24}>
+            {row.name}
+          </text>
+          <text class="fs-small fs-muted" x="14" y={row.y + 41}>
+            {row.note}
+          </text>
+          {row.chips.map((chip) => {
+            const chipY = row.y + 13 + chip.line * (chipH + chipGap);
+            return (
+              <g>
+                <rect
+                  class="fs-box-faint"
+                  x={chip.x}
+                  y={chipY}
+                  width={chip.w}
+                  height={chipH}
+                  rx="4"
+                />
+                <text class="fs-mono" x={chip.x + 9} y={chipY + 18}>
+                  {chip.item}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      ))
+    }
+    <line class="fs-flow" x1="532" y1={top + 6} x2="532" y2={bottom - 14}></line>
+    <polygon
+      class="fs-arrowhead"
+      points={`524,${bottom - 16} 540,${bottom - 16} 532,${bottom - 2}`}></polygon>
+    <text class="fs-small fs-muted" x="0" y={bottom + 26}>
+      A slice imports only from layers strictly below it. Never sideways.
+    </text>
+  </svg>
+  <figcaption>
+    The whole dashboard in five layers. Imports only go down; two slices on one layer
+    can't see each other.
+  </figcaption>
+</figure>

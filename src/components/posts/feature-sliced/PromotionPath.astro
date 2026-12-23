@@ -1,0 +1,117 @@
+---
+// Who imported each piece on main, and the layer that decided for it
+import './figure.css';
+
+const rows: {
+  item: string;
+  users: string[];
+  target: string;
+  why: string;
+  moved: boolean;
+}[] = [
+  {
+    item: 'InstallCheck, verifyQuery',
+    users: ['the $siteId route'],
+    target: 'pages/site',
+    why: 'one page: stays',
+    moved: false,
+  },
+  {
+    item: 'siteVisitorsQuery',
+    users: ['SitesList'],
+    target: 'pages/sites',
+    why: 'one page: stays',
+    moved: false,
+  },
+  {
+    item: 'sitesQuery',
+    users: ['SiteSwitcher (site)', 'sites page', 'home redirect (app)'],
+    target: 'entities/site',
+    why: 'business data, 3 users',
+    moved: true,
+  },
+  {
+    item: 'meQuery',
+    users: ['_app guard (app)', 'AccountMenu (app)', 'settings page', 'new-site page'],
+    target: 'entities/session',
+    why: 'business data, 4 users',
+    moved: true,
+  },
+  {
+    item: 'useLogout',
+    users: ['AccountMenu (app)', 'settings page'],
+    target: 'features/logout',
+    why: 'user action, 2 users',
+    moved: true,
+  },
+];
+
+const rowGap = 14;
+const lineH = 20;
+const targetX = 336;
+const targetW = 196;
+
+let y = 40;
+const laid = rows.map((row) => {
+  const h = 34 + row.users.length * lineH;
+  const r = { ...row, y, h };
+  y += h + rowGap;
+  return r;
+});
+const height = y;
+---
+
+<figure class="fs-figure">
+  <svg
+    viewBox={`0 0 540 ${height}`}
+    role="img"
+    aria-label="Five pieces of code, who imported them, and where they went. InstallCheck and verifyQuery were used only by the $siteId route, so they stayed in pages/site. siteVisitorsQuery was used only by SitesList, so it stayed in pages/sites. sitesQuery had three users: SiteSwitcher on the site page, the sites page and the home redirect in app; as a business object it moved down to entities/site. meQuery had four users: the _app guard and AccountMenu in app, the settings page and the new-site page; it moved to entities/session. useLogout had two users, AccountMenu in app and the settings page; as a user action it moved to features/logout."
+  >
+    <text class="fs-title" x="0" y="18">Code and who imports it</text>
+    <text class="fs-title" x={targetX} y="18">Where it lives</text>
+    {
+      laid.map((row) => (
+        <g>
+          <rect class="fs-box" x="0" y={row.y} width="284" height={row.h} rx="6" />
+          <text class="fs-mono fs-bold" x="14" y={row.y + 22}>
+            {row.item}
+          </text>
+          {row.users.map((user, i) => (
+            <text class="fs-small fs-muted" x="24" y={row.y + 44 + i * lineH}>
+              ← {user}
+            </text>
+          ))}
+          <line
+            class={row.moved ? 'fs-flow' : 'fs-line'}
+            x1="290"
+            y1={row.y + row.h / 2}
+            x2={targetX - 10}
+            y2={row.y + row.h / 2}
+          />
+          <polygon
+            class="fs-arrowhead"
+            points={`${targetX - 10},${row.y + row.h / 2 - 5} ${targetX - 2},${row.y + row.h / 2} ${targetX - 10},${row.y + row.h / 2 + 5}`}
+          />
+          <rect
+            class={row.moved ? 'fs-box-green' : 'fs-box-accent'}
+            x={targetX}
+            y={row.y + row.h / 2 - 24}
+            width={targetW}
+            height="48"
+            rx="6"
+          />
+          <text class="fs-mono fs-bold" x={targetX + 12} y={row.y + row.h / 2 - 4}>
+            {row.target}
+          </text>
+          <text class="fs-small fs-muted" x={targetX + 12} y={row.y + row.h / 2 + 14}>
+            {row.why}
+          </text>
+        </g>
+      ))
+    }
+  </svg>
+  <figcaption>
+    The layout came out of a list of imports, not out of taste. One user keeps code in its
+    page; a second page, or <code>app</code>, sends it down a layer.
+  </figcaption>
+</figure>
